@@ -55,13 +55,7 @@
 - **Response `200`:**
 ```json
 {
-  "success": true,
-  "data": {
-    "status": "ok",
-    "db": "connected",
-    "wsClients": 12,
-    "uptimeSec": 145
-  }
+  "status": "ok"
 }
 ```
 
