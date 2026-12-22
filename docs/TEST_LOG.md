@@ -56,3 +56,15 @@ Records all executed verification checks, commands, and actual results per devel
 
 ### Notes / Manual Verification Pending
 - Interactive browser checks for Match Centre route navigation (`/matches/:matchId`), `Summary` / `Scorecard` / `Commentary` tab switching, responsive table horizontal scrolling on narrow mobile screens, and upcoming match / invalid ID empty states should be verified manually at `http://localhost:5173`.
+
+---
+
+## Phase 2C Fix — `/matches` Route Directory (`fix(frontend): render matches list on /matches route`)
+
+**Date:** 2026-12-22  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Frontend production build | `Set-Location client; npm run build` | **PASS** | `116 modules transformed` in `2.57s`. Output: `dist/index.html` (`0.54 kB`), `dist/assets/index-DposG-r0.css` (`25.56 kB`), `dist/assets/index-YhHkqHiG.js` (`283.66 kB`). |
+| Secret scan & `git status` | `git status` + `git diff` | **PASS** | Extracted shared `MatchesExplorer` component used by both `/` and `/matches` with zero duplicated logic and zero secrets. |

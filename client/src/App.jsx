@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Navbar from './components/layout/Navbar.jsx';
 import Footer from './components/layout/Footer.jsx';
 import HomePage from './pages/HomePage.jsx';
+import MatchesPage from './pages/MatchesPage.jsx';
 import MatchCentrePage from './pages/MatchCentrePage.jsx';
 import PlaceholderPage from './pages/PlaceholderPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
@@ -14,16 +15,7 @@ function App() {
         <div className="flex-1">
           <Routes>
             <Route path="/" element={<HomePage />} />
-            <Route
-              path="/matches"
-              element={
-                <PlaceholderPage
-                  upcomingPhase="Coming in Phase 2C"
-                  title="Matches Directory"
-                  description="The full searchable matches page will be expanded with live backend feeds. For now, browse and filter all demo matches directly from the Home dashboard."
-                />
-              }
-            />
+            <Route path="/matches" element={<MatchesPage />} />
             <Route path="/matches/:matchId" element={<MatchCentrePage />} />
             <Route
               path="/leaderboard"
