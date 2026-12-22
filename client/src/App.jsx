@@ -3,6 +3,8 @@ import Navbar from './components/layout/Navbar.jsx';
 import Footer from './components/layout/Footer.jsx';
 import HomePage from './pages/HomePage.jsx';
 import MatchCentrePage from './pages/MatchCentrePage.jsx';
+import LeaderboardPage from './pages/LeaderboardPage.jsx';
+import CommunityPage from './pages/CommunityPage.jsx';
 import PlaceholderPage from './pages/PlaceholderPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
@@ -25,26 +27,8 @@ function App() {
               }
             />
             <Route path="/matches/:matchId" element={<MatchCentrePage />} />
-            <Route
-              path="/leaderboard"
-              element={
-                <PlaceholderPage
-                  upcomingPhase="Coming in Phase 2D"
-                  title="Live Leaderboard"
-                  description="Over prediction rankings and accuracy streaks will be implemented in Phase 2D and connected to MongoDB in Phase 6."
-                />
-              }
-            />
-            <Route
-              path="/community"
-              element={
-                <PlaceholderPage
-                  upcomingPhase="Coming in Phase 2D"
-                  title="Fan Community"
-                  description="Real-time match fan chat and Ask the Match AI assistant UI will be added in Phase 2D."
-                />
-              }
-            />
+            <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="/community" element={<CommunityPage />} />
             <Route
               path="/login"
               element={

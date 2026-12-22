@@ -7,6 +7,7 @@ import RecentOversStrip from '../components/match/RecentOversStrip.jsx';
 import BattingTable from '../components/match/BattingTable.jsx';
 import BowlingTable from '../components/match/BowlingTable.jsx';
 import CommentaryFeed from '../components/match/CommentaryFeed.jsx';
+import MatchEngagementHub from '../components/match/MatchEngagementHub.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 
 const TABS = [
@@ -158,6 +159,9 @@ function MatchCentrePage() {
           </>
         )}
       </section>
+
+      {/* Predictions, Leaderboard, Fan Chat & Ask AI */}
+      <MatchEngagementHub match={match} />
     </main>
   );
 }

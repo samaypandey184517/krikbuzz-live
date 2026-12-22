@@ -68,3 +68,19 @@ Records all executed verification checks, commands, and actual results per devel
 | --- | --- | --- | --- |
 | Frontend production build | `Set-Location client; npm run build` | **PASS** | `114 modules transformed` cleanly after restoring `App.jsx` and `HomePage.jsx` to exact Phase 2C state (`PlaceholderPage` on `/matches`). |
 | Live dev server check | `http://localhost:5173/` & `http://localhost:5000/api/health` | **PASS** | Verified running after restore. |
+
+---
+
+## Phase 2D — Predictions, Leaderboard, Fan Chat & Ask AI UI (`feat(frontend): add predictions, leaderboard and chat UI`)
+
+**Date:** 2026-12-22  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Mock community data & AI helper check | `node -e "import('./client/src/data/mockMatches.js')..."` | **PASS** | Verified `6` leaderboard entries with sequential ranks and `1` highlighted current demo user row, `2` live match prediction configs, `2` chat rooms, and all `4` suggested AI prompts + upcoming match fallback reply. |
+| Frontend production build | `Set-Location client; npm run build` | **PASS** | `123 modules transformed` in `5.78s`. Output: `dist/index.html` (`0.54 kB`), `dist/assets/index-DyGJhchE.css` (`30.09 kB`), `dist/assets/index-ZzSBqull.js` (`312.50 kB`). Zero errors or warnings. |
+| Secret scan & `git status` | `Select-String` + `git status` | **PASS** | Zero secrets; `server/`, `dist/`, and `node_modules/` untouched/ignored. |
+
+### Notes / Manual Verification Pending
+- Interactive browser checks for prediction option selection & validation, demo chat submission, Ask the Match AI suggested prompts & error-state preview, leaderboard empty-state toggle (`/leaderboard`), `/community`, and mobile tab switching (`Predictions` / `Leaderboard` / `Fan Chat` / `Ask AI`) should be verified interactively at `http://localhost:5173`.
