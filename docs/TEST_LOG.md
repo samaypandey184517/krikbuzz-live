@@ -40,3 +40,19 @@ Records all executed verification checks, commands, and actual results per devel
 ### Notes / Manual Verification Pending
 - Automated headless browser click/responsive viewport tests were not available in this session. Please verify filter tabs, mobile hamburger menu, route navigation, and desktop/tablet/mobile layouts interactively at `http://localhost:5173` (`cd client && npm run dev`).
 - Note: Phase 2A theme tokens and UI primitives (`StatusPill`, `TeamBadge`, `Footer`, upgraded `Navbar`) were created alongside the main dashboard because Phase 2A had not yet been implemented prior to this prompt.
+
+---
+
+## Phase 2C — Match Centre UI (`feat(frontend): add live scoreboard and commentary`)
+
+**Date:** 2026-12-22  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Match details & ball-type check | `node -e "import('./client/src/data/mockMatches.js')..."` | **PASS** | All `MOCK_MATCH_DETAILS` keys match valid `MOCK_MATCHES` IDs (`4` detailed matches, `2` upcoming matches cleanly omitted for empty state); all `9` required ball badges present (`0`, `1`, `2`, `3`, `4`, `6`, `W`, `Wd`, `Nb`); `1` striker, `1` non-striker, `1` current bowler, `9` commentary items on featured match. |
+| Frontend production build | `Set-Location client; npm run build` | **PASS** | `114 modules transformed` in `3.64s`. Output: `dist/index.html` (`0.54 kB`), `dist/assets/index-DposG-r0.css` (`25.56 kB`), `dist/assets/index-C5Dk20UG.js` (`283.59 kB`). Zero errors or warnings. |
+| Secret scan & `git status` | `Select-String` + `git status` | **PASS** | Zero secrets; `server/`, `dist/`, and `node_modules/` untouched/ignored. |
+
+### Notes / Manual Verification Pending
+- Interactive browser checks for Match Centre route navigation (`/matches/:matchId`), `Summary` / `Scorecard` / `Commentary` tab switching, responsive table horizontal scrolling on narrow mobile screens, and upcoming match / invalid ID empty states should be verified manually at `http://localhost:5173`.

@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import Navbar from './components/layout/Navbar.jsx';
 import Footer from './components/layout/Footer.jsx';
 import HomePage from './pages/HomePage.jsx';
+import MatchCentrePage from './pages/MatchCentrePage.jsx';
 import PlaceholderPage from './pages/PlaceholderPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
@@ -23,16 +24,7 @@ function App() {
                 />
               }
             />
-            <Route
-              path="/matches/:matchId"
-              element={
-                <PlaceholderPage
-                  upcomingPhase="Coming in Phase 2C"
-                  title="Match Centre"
-                  description="Full live scoreboard, striker/bowler tables, scorecard tabs, ball-by-ball commentary, predictions, and fan chat will be implemented in upcoming phases."
-                />
-              }
-            />
+            <Route path="/matches/:matchId" element={<MatchCentrePage />} />
             <Route
               path="/leaderboard"
               element={
