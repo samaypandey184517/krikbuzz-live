@@ -59,12 +59,12 @@ Records all executed verification checks, commands, and actual results per devel
 
 ---
 
-## Phase 2C Fix — `/matches` Route Directory (`fix(frontend): render matches list on /matches route`)
+## Revert `/matches` Route Directory (`revert(frontend): restore /matches placeholder per user request`)
 
 **Date:** 2026-12-22  
 **Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
 
 | Check | Command | Result | Notes |
 | --- | --- | --- | --- |
-| Frontend production build | `Set-Location client; npm run build` | **PASS** | `116 modules transformed` in `2.57s`. Output: `dist/index.html` (`0.54 kB`), `dist/assets/index-DposG-r0.css` (`25.56 kB`), `dist/assets/index-YhHkqHiG.js` (`283.66 kB`). |
-| Secret scan & `git status` | `git status` + `git diff` | **PASS** | Extracted shared `MatchesExplorer` component used by both `/` and `/matches` with zero duplicated logic and zero secrets. |
+| Frontend production build | `Set-Location client; npm run build` | **PASS** | `114 modules transformed` cleanly after restoring `App.jsx` and `HomePage.jsx` to exact Phase 2C state (`PlaceholderPage` on `/matches`). |
+| Live dev server check | `http://localhost:5173/` & `http://localhost:5000/api/health` | **PASS** | Verified running after restore. |
