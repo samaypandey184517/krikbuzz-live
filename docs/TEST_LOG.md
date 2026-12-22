@@ -100,3 +100,20 @@ Records all executed verification checks, commands, and actual results per devel
 
 ### Notes / Manual Verification Pending
 - Interactive browser checks for password visibility toggle (`Show`/`Hide`), loading spinner & disabled button state, simulated error banner preview, navigation between `/login` and `/signup`, and responsive mobile viewports should be verified interactively at `http://localhost:5173/login` and `http://localhost:5173/signup`.
+
+---
+
+## Phase 2E (Part 2) — Profile & Admin Dashboard UI (`feat(frontend): add profile and admin dashboard UI`)
+
+**Date:** 2026-12-22  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Profile & Admin mock data check | `node -e "import('./client/src/data/mockProfileAdmin.js')..."` | **PASS** | Verified `5` prediction history rows (`4` settled, `1` pending), `2` simulator log entries, `3` moderation messages. |
+| Auth validator unit tests | `Set-Location client; node --test tests/authValidators.test.js` | **PASS** | `6/6` passed in `130.02ms` (no regression). |
+| Frontend production build | `Set-Location client; npm run build` | **PASS** | `135 modules transformed` in `4.14s`. Output: `dist/index.html` (`0.54 kB`), `dist/assets/index-Dj0lrdeS.css` (`32.94 kB`), `dist/assets/index-Bcw2SZbA.js` (`349.47 kB`). Zero errors. |
+| Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | Zero secrets; `server/`, `dist/`, and `node_modules/` untouched/ignored. |
+
+### Notes / Manual Verification Pending
+- Interactive browser checks for `/profile` filter tabs (`All` / `Settled` / `Pending`), `/admin` section tabs (`Match Operations` / `Create Match` / `Moderation`), simulator buttons, manual ball recording, match creation validation, and chat hide/restore toggles should be verified interactively at `http://localhost:5173/profile` and `http://localhost:5173/admin`.

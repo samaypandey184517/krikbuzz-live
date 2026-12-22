@@ -57,8 +57,14 @@ function Navbar() {
           ))}
         </nav>
 
-        {/* Desktop Login / Profile Entry */}
-        <div className="hidden items-center gap-3 md:flex">
+        {/* Desktop Login / Profile / Admin Entry */}
+        <div className="hidden items-center gap-2 md:flex">
+          <NavLink to="/profile" className={getNavLinkClass}>
+            Profile
+          </NavLink>
+          <NavLink to="/admin" className={getNavLinkClass}>
+            Admin
+          </NavLink>
           <Link
             to="/login"
             className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-navy-950"
@@ -114,12 +120,18 @@ function Navbar() {
                 {link.label}
               </NavLink>
             ))}
+            <NavLink to="/profile" onClick={closeMenu} className={getNavLinkClass}>
+              Profile
+            </NavLink>
+            <NavLink to="/admin" onClick={closeMenu} className={getNavLinkClass}>
+              Admin Dashboard
+            </NavLink>
             <Link
               to="/login"
               onClick={closeMenu}
               className="mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-sm font-semibold text-emerald-300 transition hover:bg-emerald-500 hover:text-navy-950"
             >
-              Profile / Login
+              Login / Signup
             </Link>
           </nav>
         </div>

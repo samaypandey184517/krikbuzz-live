@@ -9,6 +9,16 @@ const STATUS_CONFIG = {
     classes: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
     dot: 'bg-amber-400',
   },
+  scheduled: {
+    label: 'SCHEDULED',
+    classes: 'border-amber-500/35 bg-amber-500/10 text-amber-300',
+    dot: 'bg-amber-400',
+  },
+  paused: {
+    label: 'PAUSED',
+    classes: 'border-orange-500/40 bg-orange-500/10 text-orange-300',
+    dot: 'bg-orange-400',
+  },
   completed: {
     label: 'COMPLETED',
     classes: 'border-slate-600/60 bg-slate-700/40 text-slate-300',
