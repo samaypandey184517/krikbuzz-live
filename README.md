@@ -2,7 +2,7 @@
 
 A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
 
-> **Current Phase:** Phase 2D — Predictions, Live Leaderboard, Fan Chat & Ask the Match AI UI (`OverPredictionPanel`, `LeaderboardTable`, `FanChatPanel`, `AskMatchPanel`, `MatchEngagementHub`, `/leaderboard`, and `/community` with simulated demo data). Backend API health endpoint verified in Phase 1.
+> **Current Phase:** Phase 2E (Part 1) — Login & Signup UI (`/login` and `/signup` with controlled inputs, password visibility toggles, local validation, loading/error states, and reusable `AuthCardShell` & `FormField` components). Backend API health endpoint verified in Phase 1.
 
 ---
 

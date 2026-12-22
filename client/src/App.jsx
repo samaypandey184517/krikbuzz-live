@@ -5,6 +5,8 @@ import HomePage from './pages/HomePage.jsx';
 import MatchCentrePage from './pages/MatchCentrePage.jsx';
 import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import CommunityPage from './pages/CommunityPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import SignupPage from './pages/SignupPage.jsx';
 import PlaceholderPage from './pages/PlaceholderPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
@@ -29,16 +31,8 @@ function App() {
             <Route path="/matches/:matchId" element={<MatchCentrePage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/community" element={<CommunityPage />} />
-            <Route
-              path="/login"
-              element={
-                <PlaceholderPage
-                  upcomingPhase="Coming in Phase 2E"
-                  title="Login & Profile"
-                  description="Fan and Admin authentication forms (JWT + bcrypt) will be built in Phase 2E and wired to the backend in Phase 9."
-                />
-              }
-            />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </div>

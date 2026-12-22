@@ -84,3 +84,19 @@ Records all executed verification checks, commands, and actual results per devel
 
 ### Notes / Manual Verification Pending
 - Interactive browser checks for prediction option selection & validation, demo chat submission, Ask the Match AI suggested prompts & error-state preview, leaderboard empty-state toggle (`/leaderboard`), `/community`, and mobile tab switching (`Predictions` / `Leaderboard` / `Fan Chat` / `Ask AI`) should be verified interactively at `http://localhost:5173`.
+
+---
+
+## Phase 2E (Part 1) — Login & Signup UI (`feat(frontend): add login and signup pages`)
+
+**Date:** 2026-12-22  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Auth validation unit tests | `Set-Location client; node --test tests/authValidators.test.js` | **PASS** | `6/6` passed in `139.89ms`: empty login/signup rejection, invalid email rejection, min 8-char password check, password mismatch check, valid payloads. |
+| Frontend production build | `Set-Location client; npm run build` | **PASS** | `128 modules transformed` in `2.81s`. Output: `dist/index.html` (`0.54 kB`), `dist/assets/index-DKZJ_2R9.css` (`31.24 kB`), `dist/assets/index-DRTK3wHA.js` (`322.61 kB`). Zero errors. |
+| Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | Zero secrets, no fake JWT generation, `server/`, `dist/`, and `node_modules/` untouched/ignored. |
+
+### Notes / Manual Verification Pending
+- Interactive browser checks for password visibility toggle (`Show`/`Hide`), loading spinner & disabled button state, simulated error banner preview, navigation between `/login` and `/signup`, and responsive mobile viewports should be verified interactively at `http://localhost:5173/login` and `http://localhost:5173/signup`.
