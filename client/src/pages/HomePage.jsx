@@ -1,65 +1,89 @@
-import { useEffect, useState } from 'react';
-import api from '../services/api.js';
+import { useMemo, useState } from 'react';
+import { MATCH_FILTER_TABS, MOCK_HIGHLIGHTS, MOCK_MATCHES } from '../data/mockMatches.js';
+import HeroLiveMatch from '../components/match/HeroLiveMatch.jsx';
+import MatchFilters from '../components/match/MatchFilters.jsx';
+import MatchCard from '../components/match/MatchCard.jsx';
+import LiveHighlights from '../components/match/LiveHighlights.jsx';
+import UpcomingFixtures from '../components/match/UpcomingFixtures.jsx';
 
 function HomePage() {
-  const [health, setHealth] = useState({ state: 'checking', message: 'Checking API...' });
+  const [activeFilter, setActiveFilter] = useState('all');
 
-  useEffect(() => {
-    let active = true;
+  const featuredMatch = useMemo(
+    () => MOCK_MATCHES.find((match) => match.isFeatured) || MOCK_MATCHES[0],
+    []
+  );
 
-    async function checkHealth() {
-      try {
-        const response = await api.get('/health');
-        if (!active) return;
+  const filterCounts = useMemo(
+    () => ({
+      all: MOCK_MATCHES.length,
+      live: MOCK_MATCHES.filter(
+        (match) => match.status === 'live' || match.status === 'innings_break'
+      ).length,
+      upcoming: MOCK_MATCHES.filter((match) => match.status === 'upcoming').length,
+      completed: MOCK_MATCHES.filter((match) => match.status === 'completed').length,
+    }),
+    []
+  );
 
-        if (response.data?.status === 'ok') {
-          setHealth({ state: 'ok', message: 'API Online ({ status: "ok" })' });
-        } else {
-          setHealth({ state: 'error', message: 'Unexpected health response' });
-        }
-      } catch {
-        if (!active) return;
-        setHealth({ state: 'offline', message: 'Backend API unreachable' });
-      }
+  const filteredMatches = useMemo(() => {
+    if (activeFilter === 'all') return MOCK_MATCHES;
+    if (activeFilter === 'live') {
+      return MOCK_MATCHES.filter(
+        (match) => match.status === 'live' || match.status === 'innings_break'
+      );
     }
+    return MOCK_MATCHES.filter((match) => match.status === activeFilter);
+  }, [activeFilter]);
 
-    checkHealth();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const badgeStyles = {
-    checking: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-    ok: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
-    offline: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
-    error: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
-  };
+  const upcomingFixtures = useMemo(
+    () => MOCK_MATCHES.filter((match) => match.status === 'upcoming'),
+    []
+  );
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-16">
-      <section className="rounded-2xl border border-emerald-900/70 bg-gradient-to-br from-pitch-900 via-slate-900 to-slate-950 p-8 shadow-xl">
-        <span className="inline-block rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300">
-          Phase 1 Initialized
-        </span>
+    <main className="mx-auto max-w-7xl space-y-12 px-4 py-8 sm:px-6 sm:py-10">
+      {/* Hero Featured Live Match */}
+      <HeroLiveMatch match={featuredMatch} />
 
-        <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
-          Krikbuzz Live
-        </h1>
-        <p className="mt-3 max-w-2xl text-base text-slate-300 sm:text-lg">
-          Real-time cricket match centre foundation powered by React, Vite, Tailwind CSS,
-          Express, MongoDB, WebSocket replay, and Gemini AI.
-        </p>
-
-        <div className="mt-8 flex flex-wrap items-center gap-4">
-          <div
-            className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium ${badgeStyles[health.state]}`}
-          >
-            <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
-            <span>{health.message}</span>
+      {/* Match Categories + Cards Grid */}
+      <section aria-labelledby="matches-heading" className="space-y-5">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
+              Match Centre
+            </p>
+            <h2 id="matches-heading" className="mt-1 text-xl font-bold text-white sm:text-2xl">
+              Explore Cricket Matches
+            </h2>
           </div>
+
+          <MatchFilters
+            tabs={MATCH_FILTER_TABS}
+            activeTab={activeFilter}
+            onChange={setActiveFilter}
+            counts={filterCounts}
+          />
         </div>
+
+        {filteredMatches.length > 0 ? (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredMatches.map((match) => (
+              <MatchCard key={match.id} match={match} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-slate-800 bg-navy-900/70 p-10 text-center text-sm text-slate-400">
+            No matches found in this category right now.
+          </div>
+        )}
       </section>
+
+      {/* Live Match Highlights */}
+      <LiveHighlights highlights={MOCK_HIGHLIGHTS} />
+
+      {/* Upcoming Fixtures */}
+      <UpcomingFixtures fixtures={upcomingFixtures} />
     </main>
   );
 }

@@ -2,7 +2,7 @@
 
 A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
 
-> **Current Phase:** Phase 1 — Initial project architecture & verified health check (`GET /api/health` → `{ "status": "ok" }`). Core match features will be added sequentially in upcoming phases.
+> **Current Phase:** Phase 2A/2B — Responsive Main Dashboard UI (dark navy/emerald theme, featured live match hero, working frontend category filters, match cards, live highlights, upcoming fixtures, responsive Navbar & Footer with simulated demo data). Backend API health endpoint (`GET /api/health` → `{ "status": "ok" }`) verified in Phase 1.
 
 ---
 

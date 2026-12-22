@@ -23,3 +23,20 @@ Records all executed verification checks, commands, and actual results per devel
 ### Open Items for Later Phases
 - Provide real `MONGODB_URI`, `JWT_SECRET`, and `GEMINI_API_KEY` in local `server/.env` (never committed).
 - Review upgrading `bcrypt` from `^5.1.1` to latest v6 in security hardening phase to remove transitive deprecation warnings (`inflight`, `rimraf@3`, `glob@7`, `tar@6`).
+
+---
+
+## Phase 2A/2B — Main Dashboard UI (`feat(frontend): add responsive home match list`)
+
+**Date:** 2026-12-22  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Frontend production build | `Set-Location client; npm run build` | **PASS** | `104 modules transformed` in `21.61s`. Output: `dist/index.html` (`0.54 kB`), `dist/assets/index-CrWME2M0.css` (`21.73 kB`), `dist/assets/index-DwTlL9xP.js` (`256.85 kB`). Zero errors or warnings. |
+| Mock data integrity & filter counts | `node -e "import('./client/src/data/mockMatches.js')..."` | **PASS** | Verified unique match IDs, 1 featured match, all highlight `matchId` refs valid, and counts match (`all: 6`, `live: 3`, `upcoming: 2`, `completed: 1`, `highlights: 4`, `tabs: 4`). |
+| Secret scan & `git status` | `Select-String` + `git status` | **PASS** | Verified no secrets, no `.env`, no `dist/` or `node_modules/` staged. |
+
+### Notes / Manual Verification Pending
+- Automated headless browser click/responsive viewport tests were not available in this session. Please verify filter tabs, mobile hamburger menu, route navigation, and desktop/tablet/mobile layouts interactively at `http://localhost:5173` (`cd client && npm run dev`).
+- Note: Phase 2A theme tokens and UI primitives (`StatusPill`, `TeamBadge`, `Footer`, upgraded `Navbar`) were created alongside the main dashboard because Phase 2A had not yet been implemented prior to this prompt.
