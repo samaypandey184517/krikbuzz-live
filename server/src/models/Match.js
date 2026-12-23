@@ -33,6 +33,7 @@ const inningsSchema = new mongoose.Schema(
     wickets: { type: Number, default: 0, min: 0, max: 10 },
     legalBalls: { type: Number, default: 0, min: 0 },
     extras: {
+      total: { type: Number, default: 0, min: 0 },
       wides: { type: Number, default: 0, min: 0 },
       noBalls: { type: Number, default: 0, min: 0 },
       byes: { type: Number, default: 0, min: 0 },
@@ -41,6 +42,8 @@ const inningsSchema = new mongoose.Schema(
     striker: { type: batterEntrySchema, default: null },
     nonStriker: { type: batterEntrySchema, default: null },
     currentBowler: { type: bowlerEntrySchema, default: null },
+    nextBatterIndex: { type: Number, default: 2, min: 0 },
+    nextBowlerIndex: { type: Number, default: 1, min: 0 },
     battingCard: { type: [batterEntrySchema], default: [] },
     bowlingCard: { type: [bowlerEntrySchema], default: [] },
     fallOfWickets: {
@@ -66,6 +69,13 @@ const inningsSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    currentOver: {
+      overNumber: { type: Number, default: 0 },
+      runs: { type: Number, default: 0 },
+      wickets: { type: Number, default: 0 },
+      hasBoundary: { type: Boolean, default: false },
+      summary: { type: [String], default: [] },
+    },
   },
   { _id: false }
 );
@@ -75,12 +85,24 @@ const teamSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     shortName: { type: String, required: true, trim: true, uppercase: true, maxlength: 6 },
     players: { type: [String], default: [] },
+    bowlers: { type: [String], default: [] },
   },
   { _id: false }
 );
 
 const matchSchema = new mongoose.Schema(
   {
+    slug: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      unique: true,
+      sparse: true,
+    },
+    isDemo: {
+      type: Boolean,
+      default: false,
+    },
     title: {
       type: String,
       required: [true, 'Match title is required.'],
@@ -128,6 +150,11 @@ const matchSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    matchCycle: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
     target: {
       type: Number,
       default: null,
@@ -143,8 +170,9 @@ const matchSchema = new mongoose.Schema(
     },
     simulator: {
       active: { type: Boolean, default: false },
-      intervalMs: { type: Number, default: 3000, min: 500 },
+      intervalMs: { type: Number, default: 3000, min: 50 },
       seed: { type: String, default: null },
+      lastTickAt: { type: Date, default: null },
     },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -156,7 +184,7 @@ const matchSchema = new mongoose.Schema(
     timestamps: true,
     toJSON: {
       transform(_doc, ret) {
-        ret.id = String(ret._id);
+        ret.id = ret.slug || String(ret._id);
         delete ret._id;
         delete ret.__v;
         return ret;

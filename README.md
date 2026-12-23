@@ -2,7 +2,7 @@
 
 A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
 
-> **Current Phase:** Phase 3 Complete — Backend Foundation, Mongoose Models (`User`, `Match`, `Ball`, `Prediction`, `Chat`), JWT Authentication (`/api/auth/signup`, `/api/auth/login`, `/api/auth/me`), RBAC middleware, `seedAdmin.js`, and MongoDB-backed `GET /api/matches` + `GET /api/matches/:matchId`. Phase 4 (Match Engine & Cricket Simulator) is next.
+> **Current Phase:** Phase 4 Complete — Always-Running Cricket Simulator (`demo` match auto-starts on backend boot with configurable `SIMULATOR_INTERVAL_MS=3000`, pure `cricketScoringService`, MongoDB `Ball` persistence, automatic innings/match cycling with non-resetting `seq`, restart recovery, and `GET /api/matches/:id/balls?since=<seq>`). Phase 5 (WebSocket Server & Missed-Ball Replay) is next.
 
 ---
 

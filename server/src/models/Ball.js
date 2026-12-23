@@ -3,9 +3,9 @@ import mongoose from 'mongoose';
 const ballSchema = new mongoose.Schema(
   {
     matchId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Match',
+      type: String,
       required: true,
+      trim: true,
     },
     seq: {
       type: Number,
@@ -17,14 +17,30 @@ const ballSchema = new mongoose.Schema(
       required: true,
       enum: [1, 2],
     },
-    overNumber: {
+    over: {
       type: Number,
       required: true,
+      min: 0,
+      default() {
+        return this.overNumber;
+      },
+    },
+    ballNumber: {
+      type: Number,
+      required: true,
+      min: 1,
+      max: 6,
+      default() {
+        return this.ballInOver;
+      },
+    },
+    // Compatibility aliases used across replay/docs
+    overNumber: {
+      type: Number,
       min: 0,
     },
     ballInOver: {
       type: Number,
-      required: true,
       min: 1,
       max: 6,
     },
@@ -40,13 +56,21 @@ const ballSchema = new mongoose.Schema(
     },
     nonStriker: {
       type: String,
-      required: true,
+      default: '',
       trim: true,
     },
     bowler: {
       type: String,
       required: true,
       trim: true,
+    },
+    runs: {
+      type: Number,
+      required: true,
+      min: 0,
+      default() {
+        return this.totalRuns;
+      },
     },
     runsBat: {
       type: Number,
@@ -55,32 +79,44 @@ const ballSchema = new mongoose.Schema(
       max: 6,
     },
     extras: {
-      type: {
-        type: String,
-        enum: ['none', 'wide', 'noball', 'bye', 'legbye'],
-        default: 'none',
-      },
-      runs: {
-        type: Number,
-        default: 0,
-        min: 0,
-      },
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+    },
+    extrasType: {
+      type: String,
+      required: true,
+      enum: ['none', 'wide', 'noball', 'bye', 'legbye'],
+      default: 'none',
     },
     totalRuns: {
       type: Number,
-      required: true,
       min: 0,
+    },
+    isLegal: {
+      type: Boolean,
+      required: true,
+      default() {
+        return this.isLegalDelivery !== undefined ? this.isLegalDelivery : true;
+      },
     },
     isLegalDelivery: {
       type: Boolean,
-      required: true,
       default: true,
+    },
+    wicket: {
+      type: Boolean,
+      required: true,
+      default() {
+        return this.isWicket !== undefined ? this.isWicket : false;
+      },
     },
     isWicket: {
       type: Boolean,
       default: false,
     },
-    wicket: {
+    wicketDetails: {
       kind: {
         type: String,
         enum: ['bowled', 'caught', 'lbw', 'runout', 'stumped', null],
@@ -93,10 +129,18 @@ const ballSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+    },
     eventType: {
       type: String,
       enum: ['ball', 'over_end', 'innings_end', 'match_end'],
       default: 'ball',
+    },
+    badge: {
+      type: String,
+      default: '0',
     },
     commentary: {
       type: String,
@@ -134,8 +178,42 @@ const ballSchema = new mongoose.Schema(
   }
 );
 
+ballSchema.pre('validate', function syncBallAliases(next) {
+  if (this.over === undefined && this.overNumber !== undefined) {
+    this.over = this.overNumber;
+  } else if (this.overNumber === undefined && this.over !== undefined) {
+    this.overNumber = this.over;
+  }
+
+  if (this.ballNumber === undefined && this.ballInOver !== undefined) {
+    this.ballNumber = this.ballInOver;
+  } else if (this.ballInOver === undefined && this.ballNumber !== undefined) {
+    this.ballInOver = this.ballNumber;
+  }
+
+  if (this.runs === undefined && this.totalRuns !== undefined) {
+    this.runs = this.totalRuns;
+  } else if (this.totalRuns === undefined && this.runs !== undefined) {
+    this.totalRuns = this.runs;
+  }
+
+  if (this.isLegal === undefined && this.isLegalDelivery !== undefined) {
+    this.isLegal = this.isLegalDelivery;
+  } else if (this.isLegalDelivery === undefined && this.isLegal !== undefined) {
+    this.isLegalDelivery = this.isLegal;
+  }
+
+  if (this.wicket === undefined && this.isWicket !== undefined) {
+    this.wicket = this.isWicket;
+  } else if (this.isWicket === undefined && this.wicket !== undefined) {
+    this.isWicket = this.wicket;
+  }
+
+  next();
+});
+
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });
-ballSchema.index({ matchId: 1, innings: 1, overNumber: 1 });
+ballSchema.index({ matchId: 1, innings: 1, over: 1 });
 
 const Ball = mongoose.model('Ball', ballSchema);
 

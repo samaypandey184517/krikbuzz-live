@@ -80,6 +80,24 @@ export function createInMemoryMatchModel(seedMatches = []) {
     ...m,
   }));
 
+  function attachSave(doc) {
+    if (!doc) return null;
+    if (!Object.prototype.hasOwnProperty.call(doc, 'save')) {
+      Object.defineProperty(doc, 'save', {
+        enumerable: false,
+        configurable: true,
+        value: async () => {
+          const idx = matches.findIndex((m) => String(m._id) === String(doc._id));
+          if (idx >= 0) {
+            matches[idx] = { ...doc };
+          }
+          return doc;
+        },
+      });
+    }
+    return doc;
+  }
+
   return {
     _items: matches,
 
@@ -96,8 +114,118 @@ export function createInMemoryMatchModel(seedMatches = []) {
       };
     },
 
+    async findOne(query = {}) {
+      const found = matches.find((m) => {
+        if (query.slug !== undefined) return m.slug === query.slug;
+        if (query._id !== undefined) return String(m._id) === String(query._id);
+        return false;
+      });
+      return attachSave(found || null);
+    },
+
     async findById(id) {
-      return matches.find((m) => String(m._id) === String(id)) || null;
+      const found = matches.find((m) => String(m._id) === String(id)) || null;
+      return attachSave(found);
+    },
+
+    async create(payload) {
+      const id = payload._id || createObjectId();
+      const doc = structuredClone({
+        _id: id,
+        createdAt: new Date(),
+        ...payload,
+      });
+      matches.push(doc);
+      return attachSave(doc);
+    },
+
+    async updateOne(filter = {}, update = {}) {
+      const found = matches.find((m) => {
+        if (filter.slug !== undefined) return m.slug === filter.slug;
+        if (filter._id !== undefined) return String(m._id) === String(filter._id);
+        return false;
+      });
+      if (found) {
+        Object.assign(found, structuredClone(update));
+      }
+      return { matchedCount: found ? 1 : 0 };
+    },
+  };
+}
+
+export function createInMemoryBallModel(seedBalls = []) {
+  const balls = seedBalls.map((b) => ({
+    _id: b._id || createObjectId(),
+    createdAt: b.createdAt || new Date(),
+    ...b,
+  }));
+
+  return {
+    _items: balls,
+
+    async create(payload) {
+      const duplicate = balls.some(
+        (b) => b.matchId === payload.matchId && b.seq === payload.seq
+      );
+      if (duplicate) {
+        const err = new Error('Duplicate ball sequence');
+        err.code = 11000;
+        throw err;
+      }
+
+      const doc = structuredClone({
+        _id: createObjectId(),
+        createdAt: new Date(),
+        ...payload,
+      });
+      balls.push(doc);
+      return doc;
+    },
+
+    findOne(filter = {}) {
+      const matching = balls.filter((b) => {
+        if (filter.matchId !== undefined && b.matchId !== filter.matchId) return false;
+        return true;
+      });
+
+      const query = {
+        sort(spec = {}) {
+          const dir = spec.seq === -1 ? -1 : 1;
+          const sorted = [...matching].sort((a, b) => (a.seq - b.seq) * dir);
+          return Promise.resolve(sorted[0] || null);
+        },
+        then(resolve, reject) {
+          return Promise.resolve(matching[0] || null).then(resolve, reject);
+        },
+      };
+
+      return query;
+    },
+
+    find(filter = {}) {
+      const matching = balls.filter((b) => {
+        if (filter.matchId !== undefined && b.matchId !== filter.matchId) return false;
+        if (filter.seq && filter.seq.$gt !== undefined && !(b.seq > filter.seq.$gt)) {
+          return false;
+        }
+        return true;
+      });
+
+      const makeChain = (items) => ({
+        sort(spec = {}) {
+          const dir = spec.seq === -1 ? -1 : 1;
+          const sorted = [...items].sort((a, b) => (a.seq - b.seq) * dir);
+          return makeChain(sorted);
+        },
+        limit(n) {
+          return Promise.resolve(items.slice(0, n));
+        },
+        then(resolve, reject) {
+          return Promise.resolve(items).then(resolve, reject);
+        },
+      });
+
+      return makeChain(matching);
     },
   };
 }
@@ -105,11 +233,13 @@ export function createInMemoryMatchModel(seedMatches = []) {
 export async function startIsolatedServer({
   userModel = createInMemoryUserModel(),
   matchModel = createInMemoryMatchModel(),
+  ballModel = createInMemoryBallModel(),
   jwtSecret = TEST_JWT_SECRET,
 } = {}) {
   const app = createApp({
     userModel,
     matchModel,
+    ballModel,
     getJwtSecret: () => jwtSecret,
     getJwtExpiresIn: () => '1h',
     disableRateLimit: true,
@@ -124,6 +254,7 @@ export async function startIsolatedServer({
     baseUrl: `http://127.0.0.1:${port}`,
     userModel,
     matchModel,
+    ballModel,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
 }

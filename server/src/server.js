@@ -2,13 +2,17 @@ import http from 'node:http';
 import env, { validateEnv } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import createApp from './app.js';
+import createSimulatorService from './services/simulatorService.js';
 
 const app = createApp();
 const server = http.createServer(app);
+const simulator = createSimulatorService();
 
 async function startServer() {
   validateEnv({ requireDb: true, requireJwt: true });
   await connectDatabase();
+
+  await simulator.start();
 
   server.listen(env.port, () => {
     console.log(
@@ -19,6 +23,7 @@ async function startServer() {
 
 async function shutdown(signal) {
   console.log(`[Server] Received ${signal}. Shutting down gracefully...`);
+  simulator.stop();
   server.close(async () => {
     await disconnectDatabase();
     process.exit(0);

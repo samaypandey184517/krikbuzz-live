@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import createSimulatorService from '../src/services/simulatorService.js';
 import {
+  createInMemoryBallModel,
   createInMemoryMatchModel,
   createObjectId,
   startIsolatedServer,
@@ -20,78 +22,77 @@ test('GET /api/matches handles empty collection cleanly', async () => {
   }
 });
 
-test('Matches endpoints return stored matches, filter by status, and validate errors', async () => {
-  const liveMatchId = createObjectId();
-  const upcomingMatchId = createObjectId();
+test('Matches and replay balls endpoints return demo match, sort ascending by seq, and validate inputs', async () => {
+  const matchModel = createInMemoryMatchModel();
+  const ballModel = createInMemoryBallModel();
 
-  const matchModel = createInMemoryMatchModel([
-    {
-      _id: liveMatchId,
-      title: 'India vs Australia — 1st T20I',
-      format: 'T20',
-      totalOvers: 20,
-      venue: 'Wankhede Stadium, Mumbai',
-      status: 'live',
-      latestSeq: 12,
-      currentInnings: 1,
-      teams: {
-        home: { name: 'India', shortName: 'IND' },
-        away: { name: 'Australia', shortName: 'AUS' },
-      },
-      innings: [
-        {
-          inningsNumber: 1,
-          battingTeam: 'IND',
-          bowlingTeam: 'AUS',
-          runs: 48,
-          wickets: 1,
-          legalBalls: 30,
-        },
-      ],
-    },
-    {
-      _id: upcomingMatchId,
-      title: 'England vs South Africa — 2nd ODI',
-      format: 'ODI',
-      totalOvers: 50,
-      venue: "Lord's, London",
-      status: 'scheduled',
-      latestSeq: 0,
-      currentInnings: 1,
-      teams: {
-        home: { name: 'England', shortName: 'ENG' },
-        away: { name: 'South Africa', shortName: 'SA' },
-      },
-      innings: [],
-    },
-  ]);
+  const simulator = createSimulatorService({
+    matchModel,
+    ballModel,
+    totalOvers: 5,
+    rng: () => 0.5,
+    registry: new Map(),
+    logger: { log() {}, error() {} },
+  });
 
-  const ctx = await startIsolatedServer({ matchModel });
+  await simulator.tick();
+  await simulator.tick();
+  await simulator.tick();
+
+  const ctx = await startIsolatedServer({ matchModel, ballModel });
   try {
-    const allRes = await fetch(`${ctx.baseUrl}/api/matches`);
-    const allBody = await allRes.json();
-    assert.equal(allRes.status, 200);
-    assert.equal(allBody.data.matches.length, 2);
+    const listRes = await fetch(`${ctx.baseUrl}/api/matches`);
+    const listBody = await listRes.json();
+    assert.equal(listRes.status, 200);
+    assert.equal(listBody.data.matches.length, 1);
 
-    const liveRes = await fetch(`${ctx.baseUrl}/api/matches?status=live`);
-    const liveBody = await liveRes.json();
-    assert.equal(liveRes.status, 200);
-    assert.equal(liveBody.data.matches.length, 1);
-    assert.equal(liveBody.data.matches[0].scoreboardSummary.overs, '5.0');
+    const demoMatch = listBody.data.matches[0];
+    assert.equal(demoMatch.id, 'demo');
+    assert.equal(demoMatch.isDemo, true);
+    assert.equal(demoMatch.status, 'live');
+    assert.equal(demoMatch.score.overs, '0.3');
+    assert.equal(typeof demoMatch.score.runRate, 'number');
 
-    const badFilter = await fetch(`${ctx.baseUrl}/api/matches?status=bogus`);
-    assert.equal(badFilter.status, 400);
+    const singleRes = await fetch(`${ctx.baseUrl}/api/matches/demo`);
+    const singleBody = await singleRes.json();
+    assert.equal(singleRes.status, 200);
+    assert.equal(singleBody.data.match.id, 'demo');
+    assert.equal(singleBody.data.match.latestSeq, 3);
 
+    // Initial fetch (since=0)
+    const allBallsRes = await fetch(`${ctx.baseUrl}/api/matches/demo/balls?since=0`);
+    const allBallsBody = await allBallsRes.json();
+    assert.equal(allBallsRes.status, 200);
+    assert.deepEqual(
+      allBallsBody.data.balls.map((b) => b.seq),
+      [1, 2, 3]
+    );
+
+    // Incremental replay fetch (since=1)
+    const replayRes = await fetch(`${ctx.baseUrl}/api/matches/demo/balls?since=1`);
+    const replayBody = await replayRes.json();
+    assert.equal(replayRes.status, 200);
+    assert.deepEqual(
+      replayBody.data.balls.map((b) => b.seq),
+      [2, 3]
+    );
+
+    // Invalid since param
+    const badSince = await fetch(`${ctx.baseUrl}/api/matches/demo/balls?since=-5`);
+    assert.equal(badSince.status, 400);
+
+    const nanSince = await fetch(`${ctx.baseUrl}/api/matches/demo/balls?since=abc`);
+    assert.equal(nanSince.status, 400);
+
+    // Invalid match ID & unknown match ID
     const badId = await fetch(`${ctx.baseUrl}/api/matches/not-an-object-id`);
     assert.equal(badId.status, 400);
 
     const missingId = await fetch(`${ctx.baseUrl}/api/matches/${createObjectId()}`);
     assert.equal(missingId.status, 404);
 
-    const singleRes = await fetch(`${ctx.baseUrl}/api/matches/${liveMatchId}`);
-    const singleBody = await singleRes.json();
-    assert.equal(singleRes.status, 200);
-    assert.equal(singleBody.data.match.title, 'India vs Australia — 1st T20I');
+    const missingBalls = await fetch(`${ctx.baseUrl}/api/matches/${createObjectId()}/balls`);
+    assert.equal(missingBalls.status, 404);
 
     const malformedJsonRes = await fetch(`${ctx.baseUrl}/api/auth/login`, {
       method: 'POST',

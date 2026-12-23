@@ -133,3 +133,17 @@ Records all executed verification checks, commands, and actual results per devel
 
 ### Notes
 - Live MongoDB Atlas connection and `npm run seed:admin` against real Atlas depend on the user creating `server/.env` locally with their real `MONGODB_URI`, `JWT_SECRET`, and `ADMIN_*` values (never committed).
+
+---
+
+## Phase 4 — Always-Running Cricket Simulator (`feat(match): add cricket simulator`)
+
+**Date:** 2026-12-24  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`, Local MongoDB `8.2.5`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Backend full test suite | `Set-Location server; npm test` | **PASS** | `25/25` subtests across `18` top-level tests passed in `3.15s` (0 warnings):<br>- `scoring.test.js` (`3/3`): `formatOvers`, `calculateRunRate`, `calculateRequiredRunRate`, dot balls, singles, boundaries (`4`/`6`), wides & no-balls (do not increment `legalBalls`), byes, wickets, over completion, innings progression (`innings_break` + `target`), target chase `completed`, and `resetDemoMatchCycle` preserving `latestSeq`.<br>- `simulator.test.js` (`4/4`): automatic match cycling, crash-recovery `latestSeq` sync, safe failure when `Ball.create` throws (does not advance `Match`), duplicate timer prevention (`already_running`), and interval auto-generation.<br>- `matches.test.js` (`2/2`): `GET /api/matches`, `GET /api/matches/demo`, `GET /api/matches/demo/balls?since=<seq>` ascending sort, `since` validation (`400`), unknown match (`404`).<br>- `auth.test.js` (`7/7`), `models.test.js` (`6/6`), `health.test.js` (`2/2`) all passed with zero regression. |
+| Live server + real MongoDB verification | `node src/server.js` (isolated temp DB `krikbuzz_live_phase4_verify`, `SIMULATOR_INTERVAL_MS=500`) | **PASS** | Verified auto-creation of `demo` match on boot, continuous ball generation (`InitialBalls=2`, `ReplayBallsAfterWait=4`), server stop + restart recovery (`RestartRecoveredCount=9 MinSeq=1 MaxSeq=9` with unbroken sequence continuity), and temp DB cleanup. |
+| Frontend tests & production build | `Set-Location client; node --test tests/authValidators.test.js; npm run build` | **PASS** | `6/6` validator tests passed (`139.04ms`); `vite build` transformed `135 modules` cleanly in `4.16s` (0 errors, existing frontend untouched). |
+| Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | Zero secrets; no `.env` or `node_modules/` staged. |

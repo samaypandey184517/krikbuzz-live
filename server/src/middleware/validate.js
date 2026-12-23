@@ -64,3 +64,31 @@ export function validateObjectIdParam(paramName) {
     return next();
   };
 }
+
+export function validateMatchIdParam(paramName = 'id') {
+  return (req, _res, next) => {
+    const value = String(req.params?.[paramName] || '').trim();
+    if (value !== 'demo' && !mongoose.isValidObjectId(value)) {
+      return next(new AppError(`Invalid ${paramName} parameter.`, 400, 'VALIDATION_ERROR'));
+    }
+    return next();
+  };
+}
+
+export function validateSinceQuery(req, _res, next) {
+  const rawSince = req.query?.since;
+  if (rawSince === undefined || rawSince === '') {
+    req.validatedSince = 0;
+    return next();
+  }
+
+  const str = String(rawSince).trim();
+  if (!/^\d+$/.test(str)) {
+    return next(
+      new AppError('since query parameter must be a non-negative integer.', 400, 'VALIDATION_ERROR')
+    );
+  }
+
+  req.validatedSince = Number(str);
+  return next();
+}

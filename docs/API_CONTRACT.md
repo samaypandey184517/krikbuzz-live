@@ -186,11 +186,51 @@
 }
 ```
 
-### `GET /api/matches/:matchId`
+### `GET /api/matches/:matchId` (supports `:id = "demo"` or ObjectId)
 - **Auth:** Public
-- **Response `200`:** Returns full match document with current `scoreboard`, `striker`, `nonStriker`, `currentBowler`, `recentBalls` (last 12 balls), full `innings` batting/bowling cards, `latestSeq`, and `nextPredictableOver`.
+- **Response `200`:** Returns full match document (`id`, `slug`, `isDemo`, `demoNotice`, `status`, `currentInnings`, `latestSeq`, `target`, `result`, `innings`, `summary`).
 
-### `GET /api/matches/:matchId/commentary`
+### `GET /api/matches/:id/balls?since=<seq>` (Phase 4 Replay-Ready Endpoint)
+- **Auth:** Public
+- **Query Params:**
+  - `since` (optional non-negative integer, default `0`) — fetch all balls with `seq > since` sorted ascending
+  - `limit` (optional int, default `200`, max `500`)
+- **Response `200`:**
+```json
+{
+  "success": true,
+  "data": {
+    "matchId": "demo",
+    "since": 0,
+    "latestSeq": 27,
+    "balls": [
+      {
+        "id": "6769...",
+        "matchId": "demo",
+        "seq": 1,
+        "innings": 1,
+        "over": 0,
+        "ballNumber": 1,
+        "displayOver": "0.1",
+        "batter": "R. Sharma (Demo)",
+        "bowler": "M. Starc (Demo)",
+        "runs": 4,
+        "runsBat": 4,
+        "extras": 0,
+        "extrasType": "none",
+        "isLegal": true,
+        "wicket": false,
+        "isDemo": true,
+        "commentary": "FOUR! Crisp boundary by R. Sharma (Demo) off M. Starc (Demo). (Simulated)",
+        "createdAt": "2026-12-23T19:15:00.000Z"
+      }
+    ],
+    "hasMore": false
+  }
+}
+```
+
+### `GET /api/matches/:matchId/commentary` (Upcoming / Extended Alias)
 - **Auth:** Public
 - **Query Params:**
   - `afterSeq` (optional int) — fetch missed balls strictly after `afterSeq` ascending (REST fallback for replay)

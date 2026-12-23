@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import env from './config/env.js';
 import User from './models/User.js';
 import Match from './models/Match.js';
+import Ball from './models/Ball.js';
 import createAuthService from './services/authService.js';
 import createMatchService from './services/matchService.js';
 import createAuthController from './controllers/authController.js';
@@ -17,6 +18,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 export function createApp({
   userModel = User,
   matchModel = Match,
+  ballModel = Ball,
   getJwtSecret = () => env.jwtSecret,
   getJwtExpiresIn = () => env.jwtExpiresIn,
   disableRateLimit = false,
@@ -37,7 +39,7 @@ export function createApp({
     getJwtSecret,
     getJwtExpiresIn,
   });
-  const matchService = createMatchService({ matchModel });
+  const matchService = createMatchService({ matchModel, ballModel });
 
   const authController = createAuthController(authService);
   const matchController = createMatchController(matchService);
