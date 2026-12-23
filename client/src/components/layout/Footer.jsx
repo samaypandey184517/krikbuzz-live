@@ -70,7 +70,7 @@ function Footer() {
               About &amp; Contact
             </h3>
             <ul className="mt-3 space-y-2 text-sm text-slate-400">
-              <li>Simulated Demo Dashboard (Phase 2B)</li>
+              <li>Real-Time Cricket Match Centre</li>
               <li>Email: contact@krikbuzz-live.example</li>
               <li>Built with React, Vite &amp; Tailwind CSS</li>
             </ul>
@@ -101,7 +101,7 @@ function Footer() {
                   }`}
                   aria-hidden="true"
                 />
-                {apiOnline ? 'Backend API Connected' : 'Demo Mode (API Offline)'}
+                {apiOnline ? 'Backend API Connected' : 'Backend API Offline'}
               </div>
             )}
           </div>
@@ -109,7 +109,7 @@ function Footer() {
 
         <div className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-slate-800/80 pt-6 text-xs text-slate-500 sm:flex-row">
           <p>&copy; {new Date().getFullYear()} Krikbuzz Live. All rights reserved.</p>
-          <p>Demo scores shown on this dashboard are simulated for UI preview.</p>
+          <p>Demo match stream powered by backend WebSocket simulator.</p>
         </div>
       </div>
     </footer>
