@@ -33,9 +33,11 @@ function HeroLiveMatch({ match }) {
             <span className="rounded-full border border-slate-700/80 bg-navy-900/80 px-3 py-1 text-xs font-semibold text-slate-200">
               {match.format}
             </span>
-            <span className="rounded-full border border-slate-700/60 bg-navy-900/60 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-              Demo Data
-            </span>
+            {match.isDemo && (
+              <span className="rounded-full border border-slate-700/60 bg-navy-900/60 px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                Synthetic Demo
+              </span>
+            )}
           </div>
 
           <p className="flex items-center gap-1.5 text-xs text-slate-300 sm:text-sm">

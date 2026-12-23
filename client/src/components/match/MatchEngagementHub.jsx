@@ -1,9 +1,6 @@
-import { useEffect, useState } from 'react';
-import {
-  MOCK_CHAT_MESSAGES,
-  MOCK_LEADERBOARD,
-  MOCK_OVER_PREDICTIONS,
-} from '../../data/mockCommunity.js';
+import { useCallback, useEffect, useState } from 'react';
+import api, { extractApiErrorMessage } from '../../services/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 import OverPredictionPanel from '../predictions/OverPredictionPanel.jsx';
 import LeaderboardTable from '../predictions/LeaderboardTable.jsx';
 import FanChatPanel from '../chat/FanChatPanel.jsx';
@@ -16,21 +13,52 @@ const ENGAGEMENT_TABS = [
   { id: 'ai', label: 'Ask AI' },
 ];
 
-function MatchEngagementHub({ match }) {
+function MatchEngagementHub({
+  matchId,
+  matchDoc,
+  match,
+  latestChatEvent,
+  latestSettlementEvent,
+}) {
+  const { user } = useAuth();
   const [mobileSection, setMobileSection] = useState('predictions');
+  const [leaderboardEntries, setLeaderboardEntries] = useState([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(true);
+  const [leaderboardError, setLeaderboardError] = useState('');
+
+  const fetchLeaderboard = useCallback(async () => {
+    if (!matchId) return;
+    setLeaderboardLoading(true);
+    setLeaderboardError('');
+    try {
+      const res = await api.get(`/matches/${matchId}/leaderboard`, { params: { limit: 25 } });
+      setLeaderboardEntries(res.data?.data?.entries || []);
+    } catch (err) {
+      setLeaderboardError(extractApiErrorMessage(err, 'Unable to load match leaderboard.'));
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  }, [matchId]);
 
   useEffect(() => {
     setMobileSection('predictions');
-  }, [match.id]);
+    fetchLeaderboard();
+  }, [fetchLeaderboard]);
 
-  const predictionConfig = MOCK_OVER_PREDICTIONS[match.id] || null;
-  const chatMessages = MOCK_CHAT_MESSAGES[match.id] || [];
+  useEffect(() => {
+    if (!latestSettlementEvent) return;
+    if (Array.isArray(latestSettlementEvent.entries)) {
+      setLeaderboardEntries(latestSettlementEvent.entries);
+    } else {
+      fetchLeaderboard();
+    }
+  }, [latestSettlementEvent, fetchLeaderboard]);
 
   return (
     <section aria-label="Match predictions, leaderboard, chat and AI" className="space-y-6 pt-4">
       <div className="flex flex-col gap-1 border-t border-slate-800/80 pt-8">
         <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
-          Interactive Fan Zone (Demo)
+          Interactive Fan Zone
         </p>
         <h2 className="text-xl font-bold text-white sm:text-2xl">
           Predictions, Leaderboard &amp; Match Community
@@ -67,26 +95,62 @@ function MatchEngagementHub({ match }) {
 
         <div className="mt-4">
           {mobileSection === 'predictions' && (
-            <OverPredictionPanel match={match} config={predictionConfig} />
+            <OverPredictionPanel
+              matchId={matchId}
+              matchDoc={matchDoc}
+              match={match}
+              latestSettlementEvent={latestSettlementEvent}
+              onLeaderboardRefresh={fetchLeaderboard}
+            />
           )}
-          {mobileSection === 'leaderboard' && <LeaderboardTable entries={MOCK_LEADERBOARD} />}
+          {mobileSection === 'leaderboard' && (
+            <LeaderboardTable
+              entries={leaderboardEntries}
+              loading={leaderboardLoading}
+              error={leaderboardError}
+              onRetry={fetchLeaderboard}
+              currentUserId={user?.id}
+            />
+          )}
           {mobileSection === 'chat' && (
-            <FanChatPanel matchTitle={match.title} initialMessages={chatMessages} />
+            <FanChatPanel
+              matchId={matchId}
+              matchTitle={match?.title}
+              incomingMessage={latestChatEvent}
+            />
           )}
-          {mobileSection === 'ai' && <AskMatchPanel match={match} />}
+          {mobileSection === 'ai' && (
+            <AskMatchPanel matchId={matchId} matchTitle={match?.title} />
+          )}
         </div>
       </div>
 
       {/* Desktop 2-Column Layout */}
       <div className="hidden lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
         <div className="space-y-6">
-          <OverPredictionPanel match={match} config={predictionConfig} />
-          <LeaderboardTable entries={MOCK_LEADERBOARD} />
+          <OverPredictionPanel
+            matchId={matchId}
+            matchDoc={matchDoc}
+            match={match}
+            latestSettlementEvent={latestSettlementEvent}
+            onLeaderboardRefresh={fetchLeaderboard}
+          />
+          <LeaderboardTable
+            entries={leaderboardEntries}
+            loading={leaderboardLoading}
+            error={leaderboardError}
+            onRetry={fetchLeaderboard}
+            currentUserId={user?.id}
+          />
         </div>
 
         <div className="space-y-6">
-          <FanChatPanel matchTitle={match.title} initialMessages={chatMessages} />
-          <AskMatchPanel match={match} />
+          <FanChatPanel
+            matchId={matchId}
+            matchTitle={match?.title}
+            incomingMessage={latestChatEvent}
+          />
+          <AskMatchPanel matchId={matchId} matchTitle={match?.title} />
         </div>
       </div>
     </section>

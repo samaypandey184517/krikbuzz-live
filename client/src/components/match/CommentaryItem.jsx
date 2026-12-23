@@ -48,7 +48,7 @@ function CommentaryItem({ item }) {
         {item.aiCommentary && (
           <div className="flex items-start gap-2 rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-3 py-2 text-xs text-indigo-100">
             <span className="mt-0.5 shrink-0 rounded bg-indigo-400/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-200">
-              AI • Demo
+              {item.aiStatus === 'fallback' ? 'AI Fallback' : 'AI'}
             </span>
             <p className="leading-relaxed">{item.aiCommentary}</p>
           </div>

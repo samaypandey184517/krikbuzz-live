@@ -37,9 +37,11 @@ function ScoreboardHeader({ match, inningsLabel, toss }) {
             <span className="rounded-full border border-slate-700/80 bg-navy-900/80 px-3 py-1 text-xs font-semibold text-slate-200">
               {match.format}
             </span>
-            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200">
-              Simulated Demo Data
-            </span>
+            {match.isDemo && (
+              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-200">
+                Synthetic Demo Match
+              </span>
+            )}
           </div>
         </div>
 

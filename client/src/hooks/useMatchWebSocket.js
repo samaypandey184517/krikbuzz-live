@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import api from '../services/api.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import api, { extractApiErrorMessage } from '../services/api.js';
 import createMatchWsClient from '../services/wsClient.js';
 import {
   WS_CONNECTION_STATES,
@@ -12,6 +12,10 @@ export function useMatchWebSocket({ matchId, enabled = true } = {}) {
   const [matchDoc, setMatchDoc] = useState(null);
   const [loadingInitial, setLoadingInitial] = useState(Boolean(enabled));
   const [wsError, setWsError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [latestChatEvent, setLatestChatEvent] = useState(null);
+  const [latestSettlementEvent, setLatestSettlementEvent] = useState(null);
+
   const matchCycleRef = useRef(1);
 
   const [streamState, setStreamState] = useState({
@@ -24,6 +28,10 @@ export function useMatchWebSocket({ matchId, enabled = true } = {}) {
     result: null,
   });
 
+  const retry = useCallback(() => {
+    setReloadKey((k) => k + 1);
+  }, []);
+
   useEffect(() => {
     if (!enabled || !matchId) {
       setConnectionStatus(WS_CONNECTION_STATES.DISCONNECTED);
@@ -35,6 +43,8 @@ export function useMatchWebSocket({ matchId, enabled = true } = {}) {
     matchCycleRef.current = 1;
     setLoadingInitial(true);
     setWsError('');
+    setLatestChatEvent(null);
+    setLatestSettlementEvent(null);
     setStreamState({
       lastSeq: 0,
       balls: [],
@@ -66,17 +76,36 @@ export function useMatchWebSocket({ matchId, enabled = true } = {}) {
       },
       onBall: (event) => {
         if (!isActive) return;
-        const cycleChanged =
-          Boolean(event.matchCycle) && event.matchCycle !== matchCycleRef.current;
         if (event.matchCycle) {
           matchCycleRef.current = event.matchCycle;
         }
 
         setStreamState((prev) => applyIncomingBallEvent(prev, event));
-
-        if (cycleChanged || event.ball?.wicket || event.ball?.eventType !== 'ball') {
-          refreshAuthoritativeMatch();
-        }
+        refreshAuthoritativeMatch();
+      },
+      onAiCommentaryUpdate: (update) => {
+        if (!isActive || typeof update?.seq !== 'number') return;
+        setStreamState((prev) => ({
+          ...prev,
+          balls: prev.balls.map((b) =>
+            b.seq === update.seq
+              ? {
+                  ...b,
+                  aiCommentary: update.aiCommentary,
+                  aiStatus: update.aiStatus || 'ready',
+                }
+              : b
+          ),
+        }));
+      },
+      onChatMessage: (message) => {
+        if (!isActive || !message) return;
+        setLatestChatEvent({ ...message, receivedAt: Date.now() });
+      },
+      onPredictionSettled: (settlement) => {
+        if (!isActive || !settlement) return;
+        setLatestSettlementEvent({ ...settlement, receivedAt: Date.now() });
+        refreshAuthoritativeMatch();
       },
       onReplayComplete: (summaryEvent) => {
         if (!isActive) return;
@@ -92,6 +121,7 @@ export function useMatchWebSocket({ matchId, enabled = true } = {}) {
           target: summaryEvent.target !== undefined ? summaryEvent.target : prev.target,
           result: summaryEvent.result !== undefined ? summaryEvent.result : prev.result,
         }));
+        refreshAuthoritativeMatch();
       },
       onError: (err) => {
         if (!isActive) return;
@@ -99,39 +129,58 @@ export function useMatchWebSocket({ matchId, enabled = true } = {}) {
       },
     });
 
-    api
-      .get(`/matches/${matchId}`)
-      .then((res) => {
+    async function bootstrap() {
+      try {
+        const matchRes = await api.get(`/matches/${matchId}`);
         if (!isActive) return;
-        const fetchedMatch = res.data?.data?.match || null;
+
+        const fetchedMatch = matchRes.data?.data?.match || null;
         if (fetchedMatch?.matchCycle) {
           matchCycleRef.current = fetchedMatch.matchCycle;
         }
+
+        const initialSince = Math.max(0, (fetchedMatch?.latestSeq || 0) - 60);
+        const ballsRes = await api.get(`/matches/${matchId}/balls`, {
+          params: { since: initialSince, limit: 100 },
+        });
+        if (!isActive) return;
+
+        const initialBallsAsc = ballsRes.data?.data?.balls || [];
+        const initialBallsDesc = [...initialBallsAsc].reverse();
+        const highestFetchedSeq = initialBallsAsc.length
+          ? initialBallsAsc[initialBallsAsc.length - 1].seq
+          : initialSince;
+        const resolvedSeq = highestFetchedSeq;
+
+        client.setLastSeq(resolvedSeq);
         setMatchDoc(fetchedMatch);
-        setStreamState((prev) => ({
-          ...prev,
-          scoreboard: fetchedMatch?.summary?.score || prev.scoreboard,
-          matchStatus: fetchedMatch?.status || prev.matchStatus,
-          matchCycle: fetchedMatch?.matchCycle || prev.matchCycle,
-          target: fetchedMatch?.target ?? prev.target,
-          result: fetchedMatch?.result ?? prev.result,
-        }));
+        setStreamState({
+          lastSeq: resolvedSeq,
+          balls: initialBallsDesc,
+          scoreboard: fetchedMatch?.summary?.score || null,
+          matchStatus: fetchedMatch?.status || null,
+          matchCycle: fetchedMatch?.matchCycle || 1,
+          target: fetchedMatch?.target ?? null,
+          result: fetchedMatch?.result ?? null,
+        });
         setLoadingInitial(false);
         client.connect();
-      })
-      .catch((err) => {
+      } catch (err) {
         if (!isActive) return;
         setLoadingInitial(false);
         setWsError(
-          err.response?.data?.error?.message || 'Unable to load match from backend server.'
+          extractApiErrorMessage(err, 'Unable to load match from backend server.')
         );
-      });
+      }
+    }
+
+    bootstrap();
 
     return () => {
       isActive = false;
       client.disconnect();
     };
-  }, [matchId, enabled]);
+  }, [matchId, enabled, reloadKey]);
 
   return {
     connectionStatus,
@@ -146,6 +195,9 @@ export function useMatchWebSocket({ matchId, enabled = true } = {}) {
     matchCycle: streamState.matchCycle,
     target: streamState.target,
     result: streamState.result,
+    latestChatEvent,
+    latestSettlementEvent,
+    retry,
   };
 }
 

@@ -1,69 +1,72 @@
-import { useEffect, useRef, useState } from 'react';
-import { getMockAiReply, SUGGESTED_AI_QUESTIONS } from '../../data/mockCommunity.js';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import api, { extractApiErrorMessage } from '../../services/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 const MAX_QUESTION_LENGTH = 300;
 
-function AskMatchPanel({ match }) {
+const SUGGESTED_AI_QUESTIONS = [
+  'Summarize the current match.',
+  'Who is the top scorer?',
+  'What is the required run rate?',
+  'Who took the most wickets?',
+];
+
+function AskMatchPanel({ matchId, matchTitle }) {
+  const { isAuthenticated } = useAuth();
   const [question, setQuestion] = useState('');
   const [lastAsked, setLastAsked] = useState('');
-  const [answer, setAnswer] = useState('');
+  const [result, setResult] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const timerRef = useRef(null);
 
   useEffect(() => {
     setQuestion('');
     setLastAsked('');
-    setAnswer('');
+    setResult(null);
     setIsLoading(false);
     setError('');
+  }, [matchId]);
 
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-    };
-  }, [match?.id]);
+  async function submitQuestion(rawQuestion) {
+    if (!isAuthenticated) {
+      setError('Please sign in to ask questions about this match.');
+      return;
+    }
 
-  function runDemoQuery(rawQuestion, forceError = false) {
-    const trimmed = rawQuestion.trim();
-
+    const trimmed = String(rawQuestion || '').trim();
     if (!trimmed) {
       setError('Please type a question or pick one of the suggested prompts.');
       return;
     }
-
     if (trimmed.length > MAX_QUESTION_LENGTH) {
       setError(`Question must be ${MAX_QUESTION_LENGTH} characters or fewer.`);
       return;
     }
 
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
-
     setError('');
     setLastAsked(trimmed);
     setIsLoading(true);
-    setAnswer('');
+    setResult(null);
 
-    timerRef.current = setTimeout(() => {
-      if (forceError || trimmed.toLowerCase() === 'simulate error') {
-        setIsLoading(false);
-        setError(
-          'Demo AI error preview: Unable to reach AI service right now. Please try again.'
-        );
-        return;
-      }
-
-      setAnswer(getMockAiReply(match, trimmed));
+    try {
+      const res = await api.post(`/matches/${matchId}/ask`, { question: trimmed });
+      const data = res.data?.data || {};
+      setResult({
+        answer: res.data?.answer || data.answer || 'No answer returned.',
+        status: data.status || 'ok',
+        model: data.model || null,
+      });
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Unable to get an answer right now.'));
+    } finally {
       setIsLoading(false);
-    }, 350);
+    }
   }
 
   function handleSubmit(event) {
     event.preventDefault();
-    runDemoQuery(question);
+    submitQuestion(question);
   }
 
   return (
@@ -88,7 +91,7 @@ function AskMatchPanel({ match }) {
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-widest text-indigo-300">
-              AI Assistant • Mock Preview
+              Grounded Match AI
             </p>
             <h2 id="ask-match-heading" className="text-lg font-bold text-white">
               Ask the Match
@@ -96,13 +99,11 @@ function AskMatchPanel({ match }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => runDemoQuery('Check error handling', true)}
-          className="rounded-lg border border-slate-700/80 bg-navy-900 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-rose-500/40 hover:text-rose-200"
-        >
-          Test Error State
-        </button>
+        {matchTitle && (
+          <span className="rounded-lg border border-indigo-400/25 bg-indigo-500/10 px-2.5 py-1 text-[11px] font-medium text-indigo-200">
+            {matchTitle}
+          </span>
+        )}
       </div>
 
       {/* Suggested Questions */}
@@ -115,11 +116,12 @@ function AskMatchPanel({ match }) {
             <button
               key={prompt}
               type="button"
+              disabled={isLoading}
               onClick={() => {
                 setQuestion(prompt);
-                runDemoQuery(prompt);
+                submitQuestion(prompt);
               }}
-              className="rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-3 py-1.5 text-left text-xs font-medium text-indigo-100 transition hover:border-indigo-400/50 hover:bg-indigo-500/20"
+              className="rounded-xl border border-indigo-400/25 bg-indigo-500/10 px-3 py-1.5 text-left text-xs font-medium text-indigo-100 transition hover:border-indigo-400/50 hover:bg-indigo-500/20 disabled:opacity-50"
             >
               {prompt}
             </button>
@@ -127,70 +129,97 @@ function AskMatchPanel({ match }) {
         </div>
       </div>
 
-      {/* Controlled Input Form */}
-      <form onSubmit={handleSubmit} className="space-y-2" noValidate>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <label htmlFor="ask-match-input" className="sr-only">
-            Ask a question about this match
-          </label>
-          <input
-            id="ask-match-input"
-            type="text"
-            value={question}
-            onChange={(event) => {
-              setQuestion(event.target.value);
-              if (error) setError('');
-            }}
-            placeholder="Ask about score, run rate, or match situation..."
-            className="w-full rounded-xl border border-slate-700/80 bg-navy-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 transition focus:border-indigo-400 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+      {/* Auth Gate or Form */}
+      {!isAuthenticated ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-navy-900/75 p-4 text-xs text-slate-300">
+          <span>Sign in to ask grounded questions from live match statistics.</span>
+          <Link
+            to="/login"
+            className="rounded-xl bg-indigo-500 px-3.5 py-2 font-bold text-white transition hover:bg-indigo-400"
           >
-            {isLoading ? 'Thinking...' : 'Ask AI'}
-          </button>
+            Login to Ask AI
+          </Link>
         </div>
-      </form>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-2" noValidate>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <label htmlFor="ask-match-input" className="sr-only">
+              Ask a question about this match
+            </label>
+            <input
+              id="ask-match-input"
+              type="text"
+              value={question}
+              disabled={isLoading}
+              onChange={(event) => {
+                setQuestion(event.target.value);
+                if (error) setError('');
+              }}
+              placeholder="Ask about top scorer, run rate, or match situation..."
+              className="w-full rounded-xl border border-slate-700/80 bg-navy-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 transition focus:border-indigo-400 focus:outline-none disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="inline-flex shrink-0 items-center justify-center rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+            >
+              {isLoading ? 'Thinking...' : 'Ask AI'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Response / Loading / Error Area */}
-      <div aria-live="polite" className="space-y-2">
+      <div aria-live="polite" className="space-y-3">
         {isLoading && (
-          <div className="flex items-center gap-3 rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-xs text-indigo-200">
+          <div className="flex items-center gap-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-xs text-indigo-200">
             <span
-              className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-indigo-300 border-t-transparent"
+              className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-300 border-t-transparent"
               aria-hidden="true"
             />
-            <span>Generating simulated match-grounded response...</span>
+            <span>Checking stored match stats for &ldquo;{lastAsked}&rdquo;...</span>
           </div>
         )}
 
-        {error && !isLoading && (
+        {error && (
           <div
             role="alert"
-            className="rounded-xl border border-rose-500/45 bg-rose-500/10 p-4 text-xs text-rose-200"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/45 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-200"
           >
-            <p className="font-bold text-rose-300">Unable to Answer</p>
-            <p className="mt-1">{error}</p>
-          </div>
-        )}
-
-        {answer && !isLoading && !error && (
-          <div className="rounded-xl border border-emerald-500/30 bg-navy-900/85 p-4 text-sm">
+            <span>{error}</span>
             {lastAsked && (
-              <p className="text-xs font-semibold text-indigo-300">Q: {lastAsked}</p>
+              <button
+                type="button"
+                onClick={() => submitQuestion(lastAsked)}
+                className="rounded-lg border border-rose-400/50 bg-navy-900 px-3 py-1 font-bold text-rose-200"
+              >
+                Retry
+              </button>
             )}
-            <p className="mt-2 leading-relaxed text-slate-200">{answer}</p>
-            <p className="mt-2 text-[11px] text-slate-500">
-              Mock response only — Gemini API connects in Phase 8.
-            </p>
           </div>
         )}
 
-        {!answer && !isLoading && !error && (
-          <div className="rounded-xl border border-dashed border-slate-800 bg-navy-900/40 p-4 text-xs text-slate-400">
-            Click a suggested prompt above or type a question to preview Ask the Match AI.
+        {result && !isLoading && (
+          <div
+            className={`space-y-2 rounded-xl border p-4 ${
+              result.status === 'refused'
+                ? 'border-amber-500/35 bg-amber-500/10'
+                : 'border-indigo-400/30 bg-navy-900/80'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+                Q: {lastAsked}
+              </p>
+              <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-200">
+                {result.status === 'refused'
+                  ? 'Out of Scope'
+                  : result.status === 'fallback'
+                    ? 'Verified Stats'
+                    : 'Grounded Gemini Answer'}
+              </span>
+            </div>
+            <p className="text-sm leading-relaxed text-slate-100">{result.answer}</p>
           </div>
         )}
       </div>

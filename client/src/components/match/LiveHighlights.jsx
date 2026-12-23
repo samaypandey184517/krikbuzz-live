@@ -19,7 +19,7 @@ function LiveHighlights({ highlights }) {
             Live Match Highlights
           </h2>
         </div>
-        <span className="text-xs text-slate-400">Simulated moments</span>
+        <span className="text-xs text-slate-400">Recent match events</span>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

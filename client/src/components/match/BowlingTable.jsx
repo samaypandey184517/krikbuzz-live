@@ -24,7 +24,7 @@ function BowlingTable({ bowlers = [], title = 'Bowling' }) {
     <div className="overflow-hidden rounded-2xl border border-slate-800/90 bg-navy-850/90">
       <div className="flex items-center justify-between border-b border-slate-800/80 px-4 py-3 sm:px-5">
         <h3 className="text-sm font-bold uppercase tracking-wider text-white">{title}</h3>
-        <span className="text-xs text-slate-400">Simulated stats</span>
+        <span className="text-xs text-slate-400">Live scorecard</span>
       </div>
 
       <div className="overflow-x-auto">

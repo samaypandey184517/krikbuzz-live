@@ -1,162 +1,183 @@
-import { useState } from 'react';
-import { MOCK_MATCHES } from '../data/mockMatches.js';
-import {
-  INITIAL_MODERATION_MESSAGES,
-  INITIAL_SIMULATOR_LOGS,
-} from '../data/mockProfileAdmin.js';
-import SimulatorControls from '../components/admin/SimulatorControls.jsx';
-import ManualBallForm from '../components/admin/ManualBallForm.jsx';
-import CreateMatchForm from '../components/admin/CreateMatchForm.jsx';
-import ModerationTable from '../components/admin/ModerationTable.jsx';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import api, { extractApiErrorMessage } from '../services/api.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { adaptMatchSummaryForUi } from '../utils/matchAdapter.js';
 import StatusPill from '../components/ui/StatusPill.jsx';
-
-const ADMIN_TABS = [
-  { id: 'operations', label: 'Match Operations' },
-  { id: 'create', label: 'Create Match' },
-  { id: 'moderation', label: 'Moderation' },
-];
+import EmptyState from '../components/ui/EmptyState.jsx';
 
 function AdminDashboardPage() {
-  const [activeTab, setActiveTab] = useState('operations');
-  const [matches, setMatches] = useState(MOCK_MATCHES);
-  const [selectedMatchId, setSelectedMatchId] = useState(MOCK_MATCHES[0]?.id || '');
-  const [logs, setLogs] = useState(INITIAL_SIMULATOR_LOGS);
-  const [modMessages, setModMessages] = useState(INITIAL_MODERATION_MESSAGES);
+  const { user, authLoading, isAuthenticated, isAdmin } = useAuth();
+  const [verifiedAdmin, setVerifiedAdmin] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [matches, setMatches] = useState([]);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [loadingData, setLoadingData] = useState(false);
+  const [error, setError] = useState('');
 
-  function addLog(action, detail) {
-    const time = new Date().toLocaleTimeString([], {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
-    setLogs((prev) => [{ id: `log-${Date.now()}`, time, action, detail }, ...prev.slice(0, 14)]);
+  const loadAdminOverview = useCallback(async () => {
+    if (!isAuthenticated || !isAdmin) return;
+    setVerifying(true);
+    setLoadingData(true);
+    setError('');
+    try {
+      await api.get('/auth/admin-check');
+      setVerifiedAdmin(true);
+
+      const [matchesRes, chatRes] = await Promise.all([
+        api.get('/matches'),
+        api.get('/matches/demo/chat', { params: { limit: 30 } }).catch(() => null),
+      ]);
+
+      const rawMatches = matchesRes.data?.data?.matches || [];
+      setMatches(rawMatches.map(adaptMatchSummaryForUi).filter(Boolean));
+      setChatMessages(chatRes?.data?.data?.messages || []);
+    } catch (err) {
+      setVerifiedAdmin(false);
+      setError(extractApiErrorMessage(err, 'Admin verification failed.'));
+    } finally {
+      setVerifying(false);
+      setLoadingData(false);
+    }
+  }, [isAuthenticated, isAdmin]);
+
+  useEffect(() => {
+    loadAdminOverview();
+  }, [loadAdminOverview]);
+
+  if (authLoading || verifying) {
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
+        <div className="rounded-2xl border border-slate-800 bg-navy-850 p-8 text-center text-sm text-slate-300">
+          Verifying administrator permissions...
+        </div>
+      </main>
+    );
   }
 
-  function handleCreateDemoMatch(newMatch) {
-    setMatches((prev) => [newMatch, ...prev]);
-    setSelectedMatchId(newMatch.id);
-    addLog('Match Created (Demo)', `${newMatch.title} (${newMatch.format})`);
+  if (!isAuthenticated) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        <EmptyState
+          title="Administrator Login Required"
+          description="Sign in with an authorized administrator account to inspect live match operations."
+          actionLabel="Go to Login"
+          actionTo="/login"
+        />
+      </main>
+    );
   }
 
-  function handleToggleModeration(messageId) {
-    setModMessages((prev) =>
-      prev.map((msg) => (msg.id === messageId ? { ...msg, isDeleted: !msg.isDeleted } : msg))
+  if (!isAdmin || (!verifiedAdmin && error)) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        <div className="space-y-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-8 text-center">
+          <h1 className="text-xl font-bold text-white">403 — Admin Access Required</h1>
+          <p className="text-sm text-rose-200">
+            {error ||
+              `Signed in as ${user?.email} (${user?.role}). Only administrator accounts can open this control panel.`}
+          </p>
+          <Link
+            to="/"
+            className="inline-flex rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-navy-950"
+          >
+            ← Back to Dashboard
+          </Link>
+        </div>
+      </main>
     );
   }
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:space-y-8 sm:px-6 sm:py-10 animate-fade-in-up">
-      {/* Header + Banner */}
-      <div className="space-y-4">
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-          Admin UI Preview Mode: Controls update local React state only. Protected backend Admin
-          APIs &amp; RBAC (<code className="rounded bg-navy-950 px-1.5 py-0.5">role === &quot;admin&quot;</code>)
-          connect in Phases 3–7.
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
+            RBAC Verified Control Room
+          </p>
+          <h1 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
+            Admin Match Dashboard
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Signed in as administrator <strong className="text-slate-200">{user?.email}</strong>
+          </p>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
-              Control Room
-            </p>
-            <h1 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">
-              Admin Match Dashboard
-            </h1>
-          </div>
-
-          <div className="flex flex-wrap gap-2 text-xs">
-            <span className="rounded-xl border border-slate-800 bg-navy-850 px-3 py-1.5 text-slate-300">
-              Matches: <strong className="tabular-nums text-white">{matches.length}</strong>
-            </span>
-            <span className="rounded-xl border border-slate-800 bg-navy-850 px-3 py-1.5 text-slate-300">
-              Flagged/Hidden:{' '}
-              <strong className="tabular-nums text-rose-300">
-                {modMessages.filter((m) => m.isDeleted).length}
-              </strong>
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Section Tabs */}
-      <div className="border-b border-slate-800/90">
-        <div
-          className="no-scrollbar flex items-center gap-2 overflow-x-auto"
-          role="tablist"
-          aria-label="Admin dashboard sections"
+        <button
+          type="button"
+          onClick={loadAdminOverview}
+          className="w-fit rounded-xl border border-slate-700 bg-navy-900 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
         >
-          {ADMIN_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative shrink-0 px-4 py-3 text-sm font-bold transition ${
-                  active ? 'text-emerald-300' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {tab.label}
-                {active && (
-                  <span
-                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-emerald-400"
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
+          Refresh Data
+        </button>
       </div>
 
-      {/* Tab Content */}
-      {activeTab === 'operations' && (
+      {loadingData ? (
+        <div className="rounded-2xl border border-slate-800 bg-navy-850 p-8 text-center text-sm text-slate-300">
+          Loading live backend telemetry...
+        </div>
+      ) : (
         <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-          <SimulatorControls
-            matches={matches}
-            selectedMatchId={selectedMatchId}
-            onSelectMatch={setSelectedMatchId}
-            logs={logs}
-            onLogAction={addLog}
-          />
-          <ManualBallForm onRecordBall={addLog} />
-        </div>
-      )}
-
-      {activeTab === 'create' && (
-        <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
-          <div className="lg:col-span-2">
-            <CreateMatchForm onCreateDemoMatch={handleCreateDemoMatch} />
-          </div>
-
-          <aside className="space-y-3 rounded-2xl border border-slate-800/90 bg-navy-850/90 p-5">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-white">
-              Current Fixtures ({matches.length})
-            </h3>
-            <div className="max-h-96 space-y-2.5 overflow-y-auto">
-              {matches.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-slate-800 bg-navy-900/75 p-3 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <StatusPill status={item.status} />
-                    <span className="font-semibold text-slate-400">{item.format}</span>
+          {/* Active Matches Overview */}
+          <section className="space-y-4 rounded-2xl border border-slate-800/90 bg-navy-850/90 p-5 shadow-card sm:p-6">
+            <h2 className="text-lg font-bold text-white">Active Backend Matches</h2>
+            {matches.length === 0 ? (
+              <EmptyState title="No matches found" description="No matches exist in MongoDB yet." />
+            ) : (
+              <div className="space-y-3">
+                {matches.map((match) => (
+                  <div
+                    key={match.id}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-slate-800 bg-navy-900/75 p-4 sm:flex-row sm:items-center"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <StatusPill status={match.status} />
+                        <span className="text-xs font-semibold text-slate-400">{match.format}</span>
+                      </div>
+                      <h3 className="mt-1.5 text-sm font-bold text-white">{match.title}</h3>
+                      <p className="mt-0.5 text-xs text-slate-400">{match.statusNote}</p>
+                    </div>
+                    <Link
+                      to={`/matches/${match.id}`}
+                      className="shrink-0 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-navy-950 transition hover:bg-emerald-400"
+                    >
+                      Open Stream →
+                    </Link>
                   </div>
-                  <p className="mt-2 font-bold text-white">{item.title}</p>
-                  <p className="mt-0.5 truncate text-slate-400">{item.venue}</p>
-                </div>
-              ))}
-            </div>
-          </aside>
-        </div>
-      )}
+                ))}
+              </div>
+            )}
+          </section>
 
-      {activeTab === 'moderation' && (
-        <ModerationTable messages={modMessages} onToggleDelete={handleToggleModeration} />
+          {/* Recent Moderated Chat Audit */}
+          <section className="space-y-4 rounded-2xl border border-slate-800/90 bg-navy-850/90 p-5 shadow-card sm:p-6">
+            <h2 className="text-lg font-bold text-white">Recent Approved Chat (Demo Match)</h2>
+            {chatMessages.length === 0 ? (
+              <EmptyState
+                title="No chat messages yet"
+                description="Approved fan chat messages from MongoDB will appear here."
+              />
+            ) : (
+              <div className="max-h-96 space-y-2.5 overflow-y-auto">
+                {chatMessages.map((msg) => (
+                  <div
+                    key={msg.id || msg._id}
+                    className="rounded-xl border border-slate-800 bg-navy-900/75 p-3 text-xs"
+                  >
+                    <div className="flex items-center justify-between text-slate-400">
+                      <span className="font-bold text-white">{msg.username}</span>
+                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
+                        {msg.moderationStatus || 'approved'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-slate-200">{msg.text || msg.message}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       )}
     </main>
   );

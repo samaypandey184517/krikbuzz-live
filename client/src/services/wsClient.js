@@ -12,6 +12,9 @@ export function createMatchWsClient({
   onStatusChange,
   onBall,
   onReplayComplete,
+  onChatMessage,
+  onPredictionSettled,
+  onAiCommentaryUpdate,
   onError,
 } = {}) {
   let socket = null;
@@ -56,7 +59,11 @@ export function createMatchWsClient({
 
   function openSocket(isReconnect = false) {
     if (manuallyClosed || !WebSocketImpl || !matchId) return;
-    if (socket && (socket.readyState === WebSocketImpl.CONNECTING || socket.readyState === WebSocketImpl.OPEN)) {
+    if (
+      socket &&
+      (socket.readyState === WebSocketImpl.CONNECTING ||
+        socket.readyState === WebSocketImpl.OPEN)
+    ) {
       return;
     }
 
@@ -84,7 +91,6 @@ export function createMatchWsClient({
       }
 
       if (parsed?.type === 'ball' && typeof parsed.seq === 'number') {
-        // Ignore duplicate or outdated sequence numbers.
         if (parsed.seq <= lastSeq) return;
         lastSeq = parsed.seq;
         onBall?.(parsed);
@@ -99,13 +105,28 @@ export function createMatchWsClient({
         return;
       }
 
+      if (parsed?.type === 'chat_message') {
+        onChatMessage?.(parsed.data || parsed);
+        return;
+      }
+
+      if (parsed?.type === 'prediction_settled') {
+        onPredictionSettled?.(parsed);
+        return;
+      }
+
+      if (parsed?.type === 'ai_commentary_update') {
+        onAiCommentaryUpdate?.(parsed);
+        return;
+      }
+
       if (parsed?.type === 'error') {
         onError?.(parsed);
       }
     };
 
     nextSocket.onerror = () => {
-      // Errors are followed by onclose; handled safely there without crashing.
+      // Handled safely on close
     };
 
     nextSocket.onclose = (closeEvent) => {
@@ -147,7 +168,21 @@ export function createMatchWsClient({
   return {
     connect,
     disconnect,
+    setLastSeq: (seq) => {
+      const next = Number(seq);
+      if (Number.isFinite(next) && next > lastSeq) {
+        lastSeq = next;
+      }
+    },
     getLastSeq: () => lastSeq,
+    getStatus: () => {
+      if (!socket) {
+        return reconnectTimer ? WS_CONNECTION_STATES.RECONNECTING : WS_CONNECTION_STATES.DISCONNECTED;
+      }
+      if (socket.readyState === WebSocketImpl?.OPEN) return WS_CONNECTION_STATES.CONNECTED;
+      if (socket.readyState === WebSocketImpl?.CONNECTING) return WS_CONNECTION_STATES.CONNECTING;
+      return WS_CONNECTION_STATES.DISCONNECTED;
+    },
   };
 }
 

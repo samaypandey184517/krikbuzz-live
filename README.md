@@ -2,7 +2,7 @@
 
 A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
 
-> **Current Phase:** Phase 7 Complete — Real-Time Fan Chat (`POST /api/matches/:id/chat`, 5 msgs / 10s rate limit, AI moderation rejecting abusive messages with HTTP `422`, WebSocket broadcast), Async AI Ball Commentary (`@google/genai` + fallback on failure/timeout), and Grounded Ask the Match (`POST /api/matches/:id/ask`). See [AI Prompts & Guardrails](docs/AI_PROMPTS.md).
+> **Current Phase:** Phase 8 Complete — Full-Stack Frontend-Backend Integration (Real JWT auth & persistence, live WebSocket scoreboard/replay/AI commentary, over prediction engine, live leaderboard, moderated fan chat, and grounded Ask the Match AI; production mock data removed).
 
 ---
 

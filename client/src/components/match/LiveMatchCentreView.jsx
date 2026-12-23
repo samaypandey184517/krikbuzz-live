@@ -1,35 +1,24 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import useMatchWebSocket from '../../hooks/useMatchWebSocket.js';
+import { formatBallForFeed, mapInningsScorecard } from '../../utils/matchAdapter.js';
 import ConnectionBadge from '../ui/ConnectionBadge.jsx';
 import EmptyState from '../ui/EmptyState.jsx';
 import ScoreboardHeader from './ScoreboardHeader.jsx';
 import RecentOversStrip from './RecentOversStrip.jsx';
+import BattingTable from './BattingTable.jsx';
+import BowlingTable from './BowlingTable.jsx';
 import CommentaryFeed from './CommentaryFeed.jsx';
+import MatchEngagementHub from './MatchEngagementHub.jsx';
 
-function formatBallForFeed(ball) {
-  let type = 'regular';
-  if (ball.wicket) type = 'wicket';
-  else if (ball.isBoundary) type = 'boundary';
-  else if (ball.extrasType && ball.extrasType !== 'none') type = 'extra';
-
-  return {
-    id: `seq-${ball.seq}`,
-    over: ball.displayOver || `${ball.over}.${ball.ballNumber}`,
-    ball: ball.badge || String(ball.runs ?? 0),
-    runsText: ball.wicket
-      ? 'OUT'
-      : ball.extrasType && ball.extrasType !== 'none'
-        ? `${ball.extrasType.toUpperCase()} (${ball.runs})`
-        : `${ball.runs} run${ball.runs === 1 ? '' : 's'}`,
-    batter: ball.batter,
-    bowler: ball.bowler,
-    type,
-    text: ball.commentary,
-    aiCommentary: null,
-  };
-}
+const TABS = [
+  { id: 'summary', label: 'Summary' },
+  { id: 'scorecard', label: 'Scorecard' },
+  { id: 'commentary', label: 'Commentary' },
+];
 
 function LiveMatchCentreView({ matchId }) {
+  const [activeTab, setActiveTab] = useState('summary');
+
   const {
     connectionStatus,
     reconnectAttempt,
@@ -43,6 +32,9 @@ function LiveMatchCentreView({ matchId }) {
     matchCycle,
     target,
     result,
+    latestChatEvent,
+    latestSettlementEvent,
+    retry,
   } = useMatchWebSocket({ matchId, enabled: true });
 
   const headerMatch = useMemo(() => {
@@ -77,10 +69,13 @@ function LiveMatchCentreView({ matchId }) {
     return {
       id: matchDoc.id || matchId,
       title: matchDoc.title,
-      series: `Live WebSocket Simulator • Cycle #${matchCycle}`,
+      series: matchDoc.isDemo
+        ? `Live WebSocket Simulator • Cycle #${matchCycle}`
+        : matchDoc.format || 'Match Centre',
       format: matchDoc.format,
       venue: matchDoc.venue,
-      status: matchStatus,
+      isDemo: Boolean(matchDoc.isDemo),
+      status: matchStatus === 'scheduled' ? 'upcoming' : matchStatus,
       battingTeam: activeBatting,
       crr: scoreboard?.crr ?? scoreboard?.runRate ?? 0,
       rrr: scoreboard?.rrr ?? null,
@@ -108,6 +103,30 @@ function LiveMatchCentreView({ matchId }) {
     };
   }, [matchDoc, matchId, matchCycle, matchStatus, scoreboard, target, result, lastSeq]);
 
+  const currentInningsObj = useMemo(() => {
+    const inningsList = Array.isArray(matchDoc?.innings) ? matchDoc.innings : [];
+    const currentNum = matchDoc?.currentInnings || 1;
+    return (
+      inningsList.find((inn) => inn.inningsNumber === currentNum) ||
+      inningsList[inningsList.length - 1] ||
+      null
+    );
+  }, [matchDoc]);
+
+  const scorecard = useMemo(() => mapInningsScorecard(currentInningsObj), [currentInningsObj]);
+
+  const activeBatters = useMemo(() => {
+    const crease = scorecard.batting.filter(
+      (b) => b.role === 'striker' || b.role === 'non_striker'
+    );
+    return crease.length ? crease : scorecard.batting.slice(0, 2);
+  }, [scorecard]);
+
+  const currentBowlers = useMemo(() => {
+    const current = scorecard.bowling.filter((b) => b.isCurrent);
+    return current.length ? current : scorecard.bowling.slice(0, 2);
+  }, [scorecard]);
+
   const recentOvers = useMemo(() => {
     if (!balls.length) return [];
     const byOver = new Map();
@@ -127,8 +146,12 @@ function LiveMatchCentreView({ matchId }) {
   if (loadingInitial) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6">
-        <div className="rounded-2xl border border-slate-800 bg-navy-850 p-8 text-center text-sm text-slate-300">
-          Connecting to live backend match stream...
+        <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-800 bg-navy-850 p-10 text-center text-sm text-slate-300">
+          <span
+            className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-400 border-t-transparent"
+            aria-hidden="true"
+          />
+          <span>Connecting to live backend match stream...</span>
         </div>
       </main>
     );
@@ -137,12 +160,19 @@ function LiveMatchCentreView({ matchId }) {
   if (wsError && !headerMatch) {
     return (
       <main className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
-        <EmptyState
-          title="Live Match Stream Unavailable"
-          description={wsError}
-          actionLabel="← Back to All Matches"
-          actionTo="/"
-        />
+        <div className="space-y-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 p-8 text-center">
+          <h1 className="text-lg font-bold text-white">Live Match Stream Unavailable</h1>
+          <p className="text-sm text-rose-200">{wsError}</p>
+          <div className="flex justify-center gap-3">
+            <button
+              type="button"
+              onClick={retry}
+              className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-navy-950 transition hover:bg-emerald-400"
+            >
+              Retry Connection
+            </button>
+          </div>
+        </div>
       </main>
     );
   }
@@ -150,30 +180,136 @@ function LiveMatchCentreView({ matchId }) {
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:space-y-8 sm:px-6 sm:py-10 animate-fade-in-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ConnectionBadge
-          status={connectionStatus}
-          attempt={reconnectAttempt}
-          lastSeq={lastSeq}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <ConnectionBadge
+            status={connectionStatus}
+            attempt={reconnectAttempt}
+            lastSeq={lastSeq}
+          />
+          {wsError && (
+            <button
+              type="button"
+              onClick={retry}
+              className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+            >
+              Retry Stream
+            </button>
+          )}
+        </div>
         <span className="text-xs text-slate-400">
-          Real-time WebSocket stream (<code className="text-emerald-300">/ws?matchId={matchId}</code>)
+          Real-time WebSocket stream (
+          <code className="text-emerald-300">/ws?matchId={matchId}</code>)
         </span>
       </div>
 
       {headerMatch && (
         <ScoreboardHeader
           match={headerMatch}
-          inningsLabel={`Innings ${scoreboard?.battingTeam || 1} • Cycle #${matchCycle}`}
-          toss={`${matchDoc?.teams?.home?.shortName || 'IND'} won the toss and elected to bat (Simulated)`}
+          inningsLabel={`Innings ${matchDoc?.currentInnings || 1} (${
+            currentInningsObj?.battingTeam || headerMatch.battingTeam
+          }) • Cycle #${matchCycle}`}
+          toss={
+            matchDoc?.isDemo
+              ? `${matchDoc?.teams?.home?.shortName || 'IND'} won the toss and elected to bat (Synthetic Demo)`
+              : null
+          }
         />
       )}
 
       {recentOvers.length > 0 && <RecentOversStrip recentOvers={recentOvers} />}
 
-      <CommentaryFeed
-        commentary={feedItems}
-        heading="Live Ball-by-Ball Commentary (WebSocket + Replay)"
-      />
+      {/* Scorecard & Commentary Tabs */}
+      <div className="border-b border-slate-800/90">
+        <div
+          className="no-scrollbar flex items-center gap-2 overflow-x-auto"
+          role="tablist"
+          aria-label="Match centre sections"
+        >
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(tab.id)}
+                className={`relative shrink-0 px-4 py-3 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 ${
+                  isActive ? 'text-emerald-300' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {tab.label}
+                {isActive && (
+                  <span
+                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-emerald-400"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <section aria-live="polite">
+        {activeTab === 'summary' && (
+          <div className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-2">
+              <BattingTable batters={activeBatters} title="Crease Batters" />
+              <BowlingTable bowlers={currentBowlers} title="Current Bowler" />
+            </div>
+
+            <CommentaryFeed
+              commentary={feedItems.slice(0, 6)}
+              heading="Latest Live Commentary"
+            />
+          </div>
+        )}
+
+        {activeTab === 'scorecard' && (
+          <div className="space-y-6">
+            {Array.isArray(matchDoc?.innings) && matchDoc.innings.length > 0 ? (
+              matchDoc.innings.map((inn) => {
+                const mapped = mapInningsScorecard(inn);
+                return (
+                  <div key={inn.inningsNumber} className="space-y-4">
+                    <h2 className="text-base font-bold text-white">
+                      Innings {inn.inningsNumber}: {inn.battingTeam} ({inn.runs}/{inn.wickets} in{' '}
+                      {Math.floor((inn.legalBalls || 0) / 6)}.{(inn.legalBalls || 0) % 6} ov)
+                    </h2>
+                    <div className="grid gap-6 lg:grid-cols-2">
+                      <BattingTable batters={mapped.batting} title={`${inn.battingTeam} Batting`} />
+                      <BowlingTable bowlers={mapped.bowling} title={`${inn.bowlingTeam} Bowling`} />
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <EmptyState
+                title="Scorecard pending"
+                description="Full innings batting and bowling tables appear as soon as the first ball is bowled."
+              />
+            )}
+          </div>
+        )}
+
+        {activeTab === 'commentary' && (
+          <CommentaryFeed
+            commentary={feedItems}
+            heading={`Full Ball-by-Ball Commentary (${feedItems.length})`}
+          />
+        )}
+      </section>
+
+      {headerMatch && (
+        <MatchEngagementHub
+          matchId={headerMatch.id}
+          matchDoc={matchDoc}
+          match={headerMatch}
+          latestChatEvent={latestChatEvent}
+          latestSettlementEvent={latestSettlementEvent}
+        />
+      )}
     </main>
   );
 }

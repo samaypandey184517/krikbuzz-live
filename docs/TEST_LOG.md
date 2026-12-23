@@ -187,3 +187,17 @@ Records all executed verification checks, commands, and actual results per devel
 | Backend full test suite | `Set-Location server; npm test` | **PASS** | `37/37` subtests across `30` top-level tests passed in `4.64s` (`BypassSandbox` for loopback HTTP/WS):<br>- `chatAndAi.test.js` (`5/5` tests): Chat JWT auth (`401`) & text validation (`400`), persistence & WS `chat_message` broadcast (`201`), per-user rate limit (`5` msgs / `10s`, 6th blocked with `429 RATE_LIMITED`), AI & local moderation rejecting abusive/spam messages with `422 MODERATION_REJECTED` (never saved or broadcast), non-blocking async ball AI commentary (`tick()` < `150ms` even with `200ms` Gemini delay) + deterministic fallback on AI error & timeout (`AI_TIMEOUT`), and Ask the Match computing `topScorer` from MongoDB data without PII leakage, refusing off-topic/PII queries (`status: "refused"`), and handling scheduled/unavailable matches cleanly.<br>- All earlier suites (`auth.test.js`, `models.test.js`, `scoring.test.js`, `simulator.test.js`, `ws.test.js` [latency `avg=0.88ms, max=1.41ms`], `predictions.test.js`, `matches.test.js`, `health.test.js`) passed with zero regression. |
 | Frontend tests & build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `10/10` unit tests passed (`1.60s`); `vite build` transformed `140 modules` cleanly in `4.41s` (`dist/assets/index-ldjPotnU.js` `360.02 kB`, `dist/assets/index-CZ6xJ5s2.css` `33.12 kB`, 0 errors; frontend untouched in Phase 7). |
 | Secret scan & `git status` | `git status` + `git diff` + `git grep` | **PASS** | Zero secrets (`@google/genai` server-side only); no `.env`, `node_modules/`, or `dist/` staged. |
+
+---
+
+## Phase 8 — Full-Stack Frontend-Backend Integration (`feat(frontend): connect backend services`)
+
+**Date:** 2026-12-24  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Production mock data removal | `Get-ChildItem ... -Include *.js,*.jsx \| Select-String "data/mock"` | **PASS** | Removed `mockMatches.js`, `mockMatchDetails.js`, `mockCommunity.js`, `mockProfileAdmin.js`; `0` remaining imports in `client/src/`. |
+| Frontend unit tests & build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `14/14` unit tests passed in `1467.73ms` (`authValidators`, `matchAdapter`, `wsReplayHelper`, `wsClient` routing for `chat_message`/`prediction_settled`/`ai_commentary_update`); `vite build` transformed `133 modules` cleanly in `2.85s` (`dist/assets/index-CROUweCz.js` `346.73 kB`, `dist/assets/index-3pYlT5v_.css` `33.43 kB`). |
+| Backend + E2E Journey test suite | `Set-Location server; npm test` | **PASS** | `38/38` subtests across `31` top-level tests passed in `4.33s` (`BypassSandbox`), including `journey.test.js` (`signup -> login -> /api/auth/me -> GET /api/matches -> POST /api/matches/demo/predictions -> 6 live WS balls -> prediction_settled + leaderboard 10 pts -> POST /api/matches/demo/chat + WS chat_message -> POST /api/matches/demo/ask`). WS latency `avg=1.18ms, max=2.46ms`. |
+| Secret scan & `git status` | `git grep` + `git status` | **PASS** | Zero secrets; no `.env`, `node_modules/`, or `dist/` staged. |

@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MOCK_USER_PROFILE } from '../data/mockProfileAdmin.js';
+import api, { extractApiErrorMessage } from '../services/api.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { getInitials } from '../utils/matchAdapter.js';
 import UserAvatar from '../components/ui/UserAvatar.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 
@@ -11,51 +13,91 @@ const HISTORY_TABS = [
 ];
 
 function ProfilePage() {
+  const { user, authLoading, isAuthenticated, logout } = useAuth();
   const [statusFilter, setStatusFilter] = useState('all');
-  const profile = MOCK_USER_PROFILE;
+  const [predictions, setPredictions] = useState([]);
+  const [myRankEntry, setMyRankEntry] = useState(null);
+  const [loadingData, setLoadingData] = useState(false);
+  const [error, setError] = useState('');
 
-  const accuracy = profile.stats.predictionsCount
-    ? Math.round((profile.stats.exactPredictions / profile.stats.predictionsCount) * 100)
-    : 0;
+  const loadProfileData = useCallback(async () => {
+    if (!isAuthenticated || !user) return;
+    setLoadingData(true);
+    setError('');
+    try {
+      const [predRes, lbRes] = await Promise.all([
+        api.get('/matches/demo/predictions/me'),
+        api.get('/matches/demo/leaderboard', { params: { limit: 100 } }),
+      ]);
+      setPredictions(predRes.data?.data?.predictions || []);
+      const entries = lbRes.data?.data?.entries || [];
+      setMyRankEntry(entries.find((e) => String(e.userId) === String(user.id)) || null);
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Unable to load your profile activity.'));
+    } finally {
+      setLoadingData(false);
+    }
+  }, [isAuthenticated, user]);
+
+  useEffect(() => {
+    loadProfileData();
+  }, [loadProfileData]);
 
   const filteredHistory = useMemo(() => {
-    if (statusFilter === 'all') return profile.predictionHistory;
-    return profile.predictionHistory.filter((item) => item.status === statusFilter);
-  }, [profile.predictionHistory, statusFilter]);
+    if (statusFilter === 'all') return predictions;
+    return predictions.filter((item) => item.status === statusFilter);
+  }, [predictions, statusFilter]);
+
+  if (authLoading) {
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
+        <div className="rounded-2xl border border-slate-800 bg-navy-850 p-8 text-center text-sm text-slate-300">
+          Verifying your session...
+        </div>
+      </main>
+    );
+  }
+
+  if (!isAuthenticated || !user) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        <EmptyState
+          title="Sign in to view your profile"
+          description="Track your real prediction points, accuracy, leaderboard rank, and past over calls."
+          actionLabel="Go to Login"
+          actionTo="/login"
+        />
+      </main>
+    );
+  }
+
+  const totalPoints = myRankEntry?.totalPoints ?? user.stats?.totalPoints ?? 0;
+  const correctCount = myRankEntry?.correctPredictions ?? user.stats?.exactPredictions ?? 0;
+  const totalCount = myRankEntry?.predictionsCount ?? predictions.length;
+  const accuracy = myRankEntry?.accuracyPercent ?? (totalCount ? Math.round((correctCount / totalCount) * 100) : 0);
 
   const statCards = [
-    { label: 'Total Points', value: profile.stats.totalPoints, accent: 'text-emerald-300' },
-    { label: 'Global Rank', value: `#${profile.stats.globalRank}`, accent: 'text-amber-300' },
-    {
-      label: 'Correct Calls',
-      value: `${profile.stats.exactPredictions}/${profile.stats.predictionsCount}`,
-      accent: 'text-sky-300',
-    },
+    { label: 'Total Points', value: totalPoints, accent: 'text-emerald-300' },
+    { label: 'Demo Match Rank', value: myRankEntry ? `#${myRankEntry.rank}` : '—', accent: 'text-amber-300' },
+    { label: 'Correct Calls', value: `${correctCount}/${totalCount}`, accent: 'text-sky-300' },
     { label: 'Accuracy', value: `${accuracy}%`, accent: 'text-white' },
-    { label: 'Current Streak', value: `${profile.stats.currentStreak}x`, accent: 'text-emerald-300' },
+    { label: 'Account Role', value: user.role?.toUpperCase() || 'FAN', accent: 'text-emerald-300' },
   ];
 
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10 animate-fade-in-up">
-      {/* Demo Notice */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
-        UI Preview Mode: Showing simulated fan profile data. Live user session &amp; MongoDB
-        prediction stats connect in Phases 3 &amp; 6.
-      </div>
-
       {/* Profile Header Card */}
       <section className="flex flex-col justify-between gap-6 rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-pitch-900/80 via-navy-850 to-navy-950 p-6 shadow-glow sm:flex-row sm:items-center sm:p-8">
         <div className="flex items-center gap-4">
-          <UserAvatar initials={profile.initials} accent={profile.accent} size="lg" />
+          <UserAvatar initials={getInitials(user.name)} size="lg" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{profile.name}</h1>
+              <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{user.name}</h1>
               <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                {profile.role}
+                {user.role}
               </span>
             </div>
-            <p className="mt-1 text-sm text-slate-300">{profile.email}</p>
-            <p className="mt-0.5 text-xs text-slate-400">Member since {profile.joinedAt}</p>
+            <p className="mt-1 text-sm text-slate-300">{user.email}</p>
           </div>
         </div>
 
@@ -67,11 +109,18 @@ function ProfilePage() {
             View Leaderboard
           </Link>
           <Link
-            to="/"
+            to="/matches/demo"
             className="rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-navy-950 transition hover:bg-emerald-400 sm:text-sm"
           >
-            Predict Live Matches
+            Open Live Match
           </Link>
+          <button
+            type="button"
+            onClick={logout}
+            className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 sm:text-sm"
+          >
+            Logout
+          </button>
         </div>
       </section>
 
@@ -101,7 +150,7 @@ function ProfilePage() {
               Activity Log
             </p>
             <h2 id="profile-history-heading" className="mt-1 text-lg font-bold text-white sm:text-xl">
-              My Prediction History (Demo)
+              My Prediction History
             </h2>
           </div>
 
@@ -118,7 +167,7 @@ function ProfilePage() {
                   className={`rounded-xl border px-3.5 py-1.5 text-xs font-bold transition ${
                     active
                       ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
-                      : 'border-slate-800 bg-navy-900/75 text-slate-400 hover:text-white'
+                      : 'border-slate-800 bg-navy-900/75 text-slate-400 hover:text-slate-200'
                   }`}
                 >
                   {tab.label}
@@ -128,50 +177,60 @@ function ProfilePage() {
           </div>
         </div>
 
-        {filteredHistory.length === 0 ? (
+        {loadingData ? (
+          <p className="py-6 text-center text-sm text-slate-400">Loading your predictions...</p>
+        ) : error ? (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-xs text-rose-200">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={loadProfileData}
+              className="rounded-lg border border-rose-400/50 bg-navy-900 px-3 py-1 font-bold"
+            >
+              Retry
+            </button>
+          </div>
+        ) : filteredHistory.length === 0 ? (
           <EmptyState
-            title="No predictions in this category"
-            description="Switch filters or visit a live Match Centre to preview making an over prediction."
+            title="No predictions in this view"
+            description="Head to a live match and predict an upcoming over bucket (0-5, 6-10, or 11+) to start scoring!"
+            actionLabel="Go to Live Match"
+            actionTo="/matches/demo"
           />
         ) : (
           <div className="space-y-3">
             {filteredHistory.map((item) => (
               <div
-                key={item.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-800 bg-navy-900/75 p-4 sm:flex-row sm:items-center"
+                key={item.id || `${item.matchCycle}-${item.innings}-${item.over}`}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-800/80 bg-navy-900/75 p-4 sm:flex-row sm:items-center"
               >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      to={`/matches/${item.matchId}`}
-                      className="text-sm font-bold text-white transition hover:text-emerald-300"
-                    >
-                      {item.matchTitle}
-                    </Link>
-                    <span className="rounded bg-navy-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300">
-                      Inn {item.innings} • Over {item.targetOver}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-300">Call: {item.predicted}</p>
-                  <p className="text-[11px] text-slate-400">Result: {item.actual}</p>
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-white">
+                    Match: {item.matchId} • Cycle #{item.matchCycle || 1} • Inn {item.innings}, Over {item.over}
+                  </p>
+                  <p className="text-xs text-slate-300">
+                    Picked bucket: <strong className="text-emerald-300">{item.bucket}</strong>
+                    {item.status === 'settled' && (
+                      <>
+                        {' '}
+                        • Actual: <strong>{item.actualRuns} runs</strong> ({item.actualBucket})
+                      </>
+                    )}
+                  </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex items-center gap-3 self-start sm:self-center">
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${
                       item.status === 'settled'
-                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                        : 'border-amber-500/35 bg-amber-500/10 text-amber-200'
+                        ? item.pointsAwarded > 0
+                          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
+                          : 'border-slate-700 bg-navy-950 text-slate-400'
+                        : 'border-amber-500/40 bg-amber-500/10 text-amber-200'
                     }`}
                   >
-                    {item.status}
+                    {item.status === 'settled' ? `+${item.pointsAwarded} pts` : 'Pending'}
                   </span>
-                  <div className="min-w-[3.5rem] text-right">
-                    <p className="text-base font-black tabular-nums text-emerald-300">
-                      {item.pointsAwarded !== null ? `+${item.pointsAwarded}` : '—'}
-                    </p>
-                    <p className="text-[10px] uppercase tracking-wider text-slate-500">pts</p>
-                  </div>
                 </div>
               </div>
             ))}
