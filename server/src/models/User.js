@@ -49,6 +49,15 @@ const userSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+    loginCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
   },
   {
     timestamps: true,

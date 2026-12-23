@@ -112,7 +112,12 @@
 
 ### `GET /api/auth/me`
 - **Auth:** `fan` or `admin`
-- **Response `200`:**
+- **Response `200`:** Returns the safe authenticated user object (`id`, `name`, `email`, `role`, `lastLoginAt`, `loginCount`, `createdAt`; never `passwordHash`).
+
+### `GET /api/auth/users`
+- **Auth:** `admin` only (`401` unauthenticated, `403 FORBIDDEN` if `role !== "admin"`)
+- **Query Params:** `?limit=100` (max `250`)
+- **Response `200`:** `{ "success": true, "data": { "users": [...], "totalUsers": 12 } }` (safe user summaries with `lastLoginAt`, `loginCount`, `createdAt`; never exposes `passwordHash`).
 ```json
 {
   "success": true,

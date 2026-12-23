@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { extractApiErrorMessage } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -6,12 +6,26 @@ import { adaptMatchSummaryForUi } from '../utils/matchAdapter.js';
 import StatusPill from '../components/ui/StatusPill.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 
+function formatDateTime(value) {
+  if (!value) return 'Never';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Never';
+  return date.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 function AdminDashboardPage() {
   const { user, authLoading, isAuthenticated, isAdmin } = useAuth();
   const [verifiedAdmin, setVerifiedAdmin] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [matches, setMatches] = useState([]);
   const [chatMessages, setChatMessages] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState('');
   const [loadingData, setLoadingData] = useState(false);
   const [simulatingId, setSimulatingId] = useState('');
   const [simResult, setSimResult] = useState('');
@@ -26,14 +40,16 @@ function AdminDashboardPage() {
       await api.get('/auth/admin-check');
       setVerifiedAdmin(true);
 
-      const [matchesRes, chatRes] = await Promise.all([
+      const [matchesRes, chatRes, usersRes] = await Promise.all([
         api.get('/matches'),
         api.get('/matches/demo/chat', { params: { limit: 30 } }).catch(() => null),
+        api.get('/auth/users', { params: { limit: 150 } }).catch(() => null),
       ]);
 
       const rawMatches = matchesRes.data?.data?.matches || [];
       setMatches(rawMatches.map(adaptMatchSummaryForUi).filter(Boolean));
       setChatMessages(chatRes?.data?.data?.messages || []);
+      setUsers(usersRes?.data?.data?.users || []);
     } catch (err) {
       setVerifiedAdmin(false);
       setError(extractApiErrorMessage(err, 'Admin verification failed.'));
@@ -66,6 +82,17 @@ function AdminDashboardPage() {
   useEffect(() => {
     loadAdminOverview();
   }, [loadAdminOverview]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) =>
+        String(u.name || '').toLowerCase().includes(q) ||
+        String(u.email || '').toLowerCase().includes(q) ||
+        String(u.role || '').toLowerCase().includes(q)
+    );
+  }, [users, userSearch]);
 
   if (authLoading || verifying) {
     return (
@@ -216,6 +243,122 @@ function AdminDashboardPage() {
                   </div>
                 ))}
               </div>
+            )}
+          </section>
+
+          {/* Registered Users & Login Activity (Admin Only) */}
+          <section className="space-y-4 rounded-2xl border border-slate-800/90 bg-navy-850/90 p-5 shadow-card sm:p-6 lg:col-span-2">
+            <div className="flex flex-col gap-3 border-b border-slate-800/80 pb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-lg font-bold text-white">
+                  Registered Users &amp; Login Activity
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Total accounts: <strong className="text-white">{users.length}</strong> • Fans:{' '}
+                  <strong className="text-emerald-300">
+                    {users.filter((u) => u.role === 'fan').length}
+                  </strong>{' '}
+                  • Admins:{' '}
+                  <strong className="text-amber-300">
+                    {users.filter((u) => u.role === 'admin').length}
+                  </strong>
+                </p>
+              </div>
+
+              <div className="w-full sm:w-64">
+                <label htmlFor="admin-user-search" className="sr-only">
+                  Search users by name or email
+                </label>
+                <input
+                  id="admin-user-search"
+                  type="search"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search name or email..."
+                  className="w-full rounded-xl border border-slate-700/80 bg-navy-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-400 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {filteredUsers.length === 0 ? (
+              <EmptyState
+                title="No users found"
+                description="No registered users match this filter yet."
+              />
+            ) : (
+              <>
+                {/* Desktop & Tablet Table */}
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-800/80 bg-navy-900/70 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        <th className="px-4 py-3">Name</th>
+                        <th className="px-3 py-3">Email</th>
+                        <th className="px-3 py-3">Role</th>
+                        <th className="px-3 py-3 text-right">Logins</th>
+                        <th className="px-3 py-3">Signed Up</th>
+                        <th className="px-4 py-3">Last Login</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60">
+                      {filteredUsers.map((u) => (
+                        <tr key={u.id} className="hover:bg-navy-800/40">
+                          <td className="px-4 py-3 font-semibold text-white">{u.name}</td>
+                          <td className="px-3 py-3 text-slate-300">{u.email}</td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                u.role === 'admin'
+                                  ? 'bg-amber-500/20 text-amber-200'
+                                  : 'bg-emerald-500/15 text-emerald-300'
+                              }`}
+                            >
+                              {u.role}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3 text-right font-bold tabular-nums text-emerald-300">
+                            {u.loginCount ?? 0}
+                          </td>
+                          <td className="px-3 py-3 tabular-nums text-slate-400">
+                            {formatDateTime(u.createdAt)}
+                          </td>
+                          <td className="px-4 py-3 tabular-nums text-slate-300">
+                            {formatDateTime(u.lastLoginAt)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Cards */}
+                <div className="space-y-2.5 md:hidden">
+                  {filteredUsers.map((u) => (
+                    <div
+                      key={u.id}
+                      className="rounded-xl border border-slate-800 bg-navy-900/75 p-3.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-white">{u.name}</span>
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            u.role === 'admin'
+                              ? 'bg-amber-500/20 text-amber-200'
+                              : 'bg-emerald-500/15 text-emerald-300'
+                          }`}
+                        >
+                          {u.role}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-slate-300">{u.email}</p>
+                      <div className="mt-2 flex flex-wrap justify-between gap-2 text-[11px] text-slate-400">
+                        <span>Logins: {u.loginCount ?? 0}</span>
+                        <span>Last: {formatDateTime(u.lastLoginAt)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </section>
         </div>

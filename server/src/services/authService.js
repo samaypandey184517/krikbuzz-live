@@ -19,6 +19,9 @@ export function formatSafeUser(userDoc) {
     exactPredictions: userDoc.exactPredictions ?? 0,
     predictionsCount: userDoc.predictionsCount ?? 0,
     currentStreak: userDoc.currentStreak ?? 0,
+    lastLoginAt: userDoc.lastLoginAt || null,
+    loginCount: userDoc.loginCount ?? 0,
+    createdAt: userDoc.createdAt || null,
   };
 }
 
@@ -57,6 +60,8 @@ export function createAuthService({
       email: normalizedEmail,
       passwordHash,
       role: 'fan',
+      lastLoginAt: new Date(),
+      loginCount: 1,
     });
 
     const user = formatSafeUser(createdUser);
@@ -79,7 +84,20 @@ export function createAuthService({
       throw new AppError('Invalid email or password.', 401, 'UNAUTHORIZED');
     }
 
-    const user = formatSafeUser(userDoc);
+    let updatedDoc = userDoc;
+    if (typeof userModel.findByIdAndUpdate === 'function') {
+      const updated = await userModel.findByIdAndUpdate(
+        userDoc._id || userDoc.id,
+        {
+          $set: { lastLoginAt: new Date() },
+          $inc: { loginCount: 1 },
+        },
+        { new: true }
+      );
+      if (updated) updatedDoc = updated;
+    }
+
+    const user = formatSafeUser(updatedDoc);
     const token = signToken(user);
 
     return { token, user };
@@ -93,7 +111,21 @@ export function createAuthService({
     return formatSafeUser(userDoc);
   }
 
-  return { signup, login, getMe, signToken };
+  async function listUsers({ limit = 100 } = {}) {
+    const safeLimit = Math.min(Math.max(1, Number(limit) || 100), 250);
+    const query = userModel.find({});
+    let docs;
+    if (typeof query?.sort === 'function') {
+      const sorted = query.sort({ createdAt: -1 });
+      docs = typeof sorted?.limit === 'function' ? await sorted.limit(safeLimit) : await sorted;
+    } else {
+      docs = await query;
+    }
+    const list = Array.isArray(docs) ? docs : [];
+    return list.slice(0, safeLimit).map(formatSafeUser);
+  }
+
+  return { signup, login, getMe, listUsers, signToken };
 }
 
 export default createAuthService;

@@ -172,6 +172,27 @@ test('Authentication & RBAC suite', async (t) => {
     assert.equal(adminRes.status, 200);
     assert.equal(adminBody.data.authorized, true);
     assert.equal(adminBody.data.role, 'admin');
+
+    // Registered users endpoint: blocks unauthenticated & fan, allows admin without passwordHash
+    const unauthUsers = await fetch(`${ctx.baseUrl}/api/auth/users`);
+    assert.equal(unauthUsers.status, 401);
+
+    const fanUsers = await fetch(`${ctx.baseUrl}/api/auth/users`, {
+      headers: { Authorization: `Bearer ${fanToken}` },
+    });
+    assert.equal(fanUsers.status, 403);
+
+    const adminUsersRes = await fetch(`${ctx.baseUrl}/api/auth/users`, {
+      headers: { Authorization: `Bearer ${loginBody.token}` },
+    });
+    const adminUsersBody = await adminUsersRes.json();
+    assert.equal(adminUsersRes.status, 200);
+    assert.ok(adminUsersBody.data.users.length >= 2);
+    const fanRecord = adminUsersBody.data.users.find((u) => u.email === fanEmail);
+    assert.ok(fanRecord);
+    assert.equal(fanRecord.passwordHash, undefined);
+    assert.ok(fanRecord.loginCount >= 2);
+    assert.ok(fanRecord.lastLoginAt);
   });
 
   await t.test('seedAdminAccount rejects placeholder password', async () => {

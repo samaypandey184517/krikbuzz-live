@@ -23,6 +23,7 @@ export function createAuthRoutes({
   router.post('/login', authLimiter, validateLoginBody, authController.login);
   router.get('/me', verifyToken, authController.me);
   router.get('/admin-check', verifyToken, requireAdmin, authController.adminCheck);
+  router.get('/users', verifyToken, requireAdmin, authController.listUsers);
 
   return router;
 }

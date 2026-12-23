@@ -45,12 +45,27 @@ export function createInMemoryUserModel() {
       return match ? cloneSafe(match) : null;
     },
 
-    async find(query = {}) {
-      if (query._id && Array.isArray(query._id.$in)) {
-        const idSet = new Set(query._id.$in.map(String));
-        return users.filter((u) => idSet.has(String(u._id))).map(cloneSafe);
-      }
-      return users.map(cloneSafe);
+    find(query = {}) {
+      const filtered =
+        query._id && Array.isArray(query._id.$in)
+          ? users.filter((u) => new Set(query._id.$in.map(String)).has(String(u._id))).map(cloneSafe)
+          : users.map(cloneSafe);
+
+      const makeChain = (items) => ({
+        sort(spec = {}) {
+          const dir = spec.createdAt === -1 ? -1 : 1;
+          const sorted = [...items].sort((a, b) => (a.createdAt - b.createdAt) * dir);
+          return makeChain(sorted);
+        },
+        limit(n) {
+          return Promise.resolve(items.slice(0, n));
+        },
+        then(resolve, reject) {
+          return Promise.resolve(items).then(resolve, reject);
+        },
+      });
+
+      return makeChain(filtered);
     },
 
     async findByIdAndUpdate(id, update = {}) {
@@ -88,7 +103,9 @@ export function createInMemoryUserModel() {
         exactPredictions: payload.exactPredictions ?? 0,
         predictionsCount: payload.predictionsCount ?? 0,
         currentStreak: payload.currentStreak ?? 0,
-        createdAt: new Date(),
+        lastLoginAt: payload.lastLoginAt ?? null,
+        loginCount: payload.loginCount ?? 0,
+        createdAt: new Date(Date.now() + users.length),
       };
       users.push(doc);
       return cloneSafe(doc);

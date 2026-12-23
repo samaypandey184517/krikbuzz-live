@@ -50,7 +50,23 @@ export function createAuthController(authService) {
     });
   }
 
-  return { signup, login, me, adminCheck };
+  async function listUsers(req, res, next) {
+    try {
+      const limit = req.query?.limit ? Number(req.query.limit) : 100;
+      const users = await authService.listUsers({ limit });
+      return res.status(200).json({
+        success: true,
+        data: {
+          users,
+          totalUsers: users.length,
+        },
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  return { signup, login, me, adminCheck, listUsers };
 }
 
 export default createAuthController;
