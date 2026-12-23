@@ -8,6 +8,7 @@ import BattingTable from '../components/match/BattingTable.jsx';
 import BowlingTable from '../components/match/BowlingTable.jsx';
 import CommentaryFeed from '../components/match/CommentaryFeed.jsx';
 import MatchEngagementHub from '../components/match/MatchEngagementHub.jsx';
+import LiveMatchCentreView from '../components/match/LiveMatchCentreView.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 
 const TABS = [
@@ -23,6 +24,10 @@ function MatchCentrePage() {
   useEffect(() => {
     setActiveTab('summary');
   }, [matchId]);
+
+  if (matchId === 'demo') {
+    return <LiveMatchCentreView matchId="demo" />;
+  }
 
   const match = useMemo(
     () => MOCK_MATCHES.find((item) => item.id === matchId) || null,

@@ -451,33 +451,42 @@ All endpoints require `Authorization: Bearer <token>` AND `role === "admin"`.
 
 All messages are UTF-8 JSON with shape `{ "type": "...", ... }`.
 
-### 10.1 Client → Server Messages
+### 10.1 Connection URL & Query Parameters
+- **URL:** `/ws?matchId=<matchId>&since=<seq>`
+  - `matchId` (required): `"demo"` or a valid MongoDB Match ObjectId.
+  - `since` (optional, default `0`): Non-negative integer representing the client's last received sequence number.
+  - Invalid parameters or unknown `matchId` return `{ "type": "error", "code": "...", "message": "..." }` and close with code `1008`.
 
-| Type | Payload | Purpose |
-| --- | --- | --- |
-| `auth` | `{ "type": "auth", "token": "<jwt>" }` | Authenticate socket without putting JWT in URL logs |
-| `subscribe` | `{ "type": "subscribe", "matchId": "<id>", "lastSeq": 0 }` | Join a match room; optionally trigger catch-up if `lastSeq > 0` |
-| `sync` | `{ "type": "sync", "matchId": "<id>", "lastSeq": 12 }` | Request missed balls strictly after `lastSeq` |
-| `unsubscribe` | `{ "type": "unsubscribe", "matchId": "<id>" }` | Leave current match room |
-| `chat_send` | `{ "type": "chat_send", "matchId": "<id>", "message": "..." }` | Optional WS chat send (requires prior `auth`, same validation & rate limit as REST) |
-| `ping` | `{ "type": "ping" }` | Optional app-level keepalive (in addition to native WS ping/pong) |
+### 10.2 Ball Event JSON Format (Server → Client)
+Every replayed and live ball is delivered after successful MongoDB persistence in this exact format:
+```json
+{
+  "type": "ball",
+  "seq": 105,
+  "matchId": "demo",
+  "isReplay": false,
+  "ball": { "...": "persisted Ball document" },
+  "scoreboard": { "runs": 42, "wickets": 1, "overs": "4.3", "crr": 9.33, "rrr": null, "target": null },
+  "matchStatus": "live",
+  "matchCycle": 1,
+  "target": null,
+  "result": null
+}
+```
 
-### 10.2 Server → Client Messages
+### 10.3 Replay & Zero-Race Transition Procedure
+1. Server accepts the WebSocket connection and **immediately** attaches the client to the `matchId` room in `replaying` mode (live broadcasts push into a per-client buffer).
+2. Server queries MongoDB for all persisted `Ball` documents with `matchId` and `seq > since`, sorted ascending by `seq`.
+3. Server delivers missed balls in ascending order (`isReplay: true`), tracking `client.lastDeliveredSeq` per client.
+4. Server synchronously sorts and drains the client's buffered live events, ignoring any `seq <= client.lastDeliveredSeq`, and atomically flips the client to `live` mode.
+5. Server emits `{ "type": "replay_complete", "matchId", "latestSeq", "scoreboard", "matchStatus", "matchCycle", "target", "result" }`.
 
-| Type | Payload | When Sent |
-| --- | --- | --- |
-| `auth_ok` | `{ "type": "auth_ok", "user": { "id", "name", "role" } }` | After valid `auth` |
-| `subscribed` | `{ "type": "subscribed", "matchId", "latestSeq", "scoreboard" }` | After `subscribe` |
-| `ball_event` | `{ "type": "ball_event", "matchId", "data": <BallEvent>, "scoreboard": <Scoreboard> }` | Live ball delivered |
-| `replay_batch` | `{ "type": "replay_batch", "matchId", "balls": [<BallEvent>...], "fromSeq", "toSeq" }` | Missed balls chunk (up to 50) |
-| `replay_complete` | `{ "type": "replay_complete", "matchId", "latestSeq", "scoreboard" }` | End of replay sync |
-| `resync_required` | `{ "type": "resync_required", "matchId", "latestSeq", "scoreboard", "recentBalls": [...] }` | Missed gap > 200 balls |
-| `match_status` | `{ "type": "match_status", "matchId", "status", "result", "currentInnings" }` | Pause / innings break / end |
-| `over_complete` | `{ "type": "over_complete", "matchId", "innings", "overNumber", "summary" }` | End of every over |
-| `prediction_settled` | `{ "type": "prediction_settled", "matchId", "innings", "targetOver", "actual", "settledCount" }` | Predictions scored for over |
-| `leaderboard_update` | `{ "type": "leaderboard_update", "matchId", "topEntries": [...] }` | After settlement |
-| `chat_message` | `{ "type": "chat_message", "matchId", "data": <ChatMessage> }` | New fan chat message |
-| `chat_deleted` | `{ "type": "chat_deleted", "matchId", "messageId" }` | Admin removed message |
-| `ai_commentary_update` | `{ "type": "ai_commentary_update", "matchId", "seq", "aiCommentary", "aiStatus" }` | Async Gemini commentary ready |
-| `pong` | `{ "type": "pong" }` | Reply to `ping` |
-| `error` | `{ "type": "error", "code": "...", "message": "..." }` | Invalid payload / unauthorized / rate limit |
+### 10.4 Reconnection & Heartbeat Behavior
+- **Client Reconnect:** On unexpected close, the client reconnects with exponential backoff + jitter (`1s → 2s → 4s → 8s → max 15s`) passing its latest `since=<lastSeq>`. Duplicate/outdated `seq <= lastSeq` messages are ignored client-side.
+- **Server Heartbeat:** Server sends native WebSocket `ping` every `30000ms` (configurable in tests). Clients responding with `pong` stay alive; stale unresponsive sockets are terminated and removed from rooms.
+
+### 10.5 Optional Keepalive Frame
+- Client → Server: `{ "type": "ping" }`
+- Server → Client: `{ "type": "pong" }`
+
+*(Additional WebSocket event types for prediction settlement, fan chat, and AI commentary updates will be added in Phases 6–8.)*

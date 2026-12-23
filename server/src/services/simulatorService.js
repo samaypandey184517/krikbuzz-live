@@ -79,6 +79,7 @@ export function createSimulatorService({
   totalOvers = DEMO_TOTAL_OVERS,
   rng = Math.random,
   registry = globalThis[globalRegistryKey],
+  onBallPersisted = null,
   logger = console,
 } = {}) {
   const matchKey = DEMO_MATCH_SLUG;
@@ -187,6 +188,14 @@ export function createSimulatorService({
       // Persist Ball FIRST before treating the delivery as completed.
       const savedBall = await ballModel.create(ballPayload);
       await persistMatchUpdate(matchDoc, nextState);
+
+      if (typeof onBallPersisted === 'function') {
+        onBallPersisted({
+          matchId: nextState.slug || String(nextState.id || nextState._id),
+          ball: savedBall,
+          match: nextState,
+        });
+      }
 
       return { match: nextState, ball: savedBall };
     });

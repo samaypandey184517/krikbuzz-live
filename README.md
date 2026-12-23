@@ -2,7 +2,7 @@
 
 A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
 
-> **Current Phase:** Phase 4 Complete — Always-Running Cricket Simulator (`demo` match auto-starts on backend boot with configurable `SIMULATOR_INTERVAL_MS=3000`, pure `cricketScoringService`, MongoDB `Ball` persistence, automatic innings/match cycling with non-resetting `seq`, restart recovery, and `GET /api/matches/:id/balls?since=<seq>`). Phase 5 (WebSocket Server & Missed-Ball Replay) is next.
+> **Current Phase:** Phase 5 Complete — Native `ws` WebSocket Server (`/ws?matchId=demo&since=<seq>`), MongoDB-authoritative missed-ball replay with race-free live buffering, ping/pong heartbeat cleanup, frontend `wsClient` with exponential backoff + sequence deduplication, `ConnectionBadge`, and live `/matches/demo` stream view. Phase 6 (Prediction Engine & Live Leaderboard) is next.
 
 ---
 

@@ -3,10 +3,14 @@ import env, { validateEnv } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import createApp from './app.js';
 import createSimulatorService from './services/simulatorService.js';
+import attachWebSocketServer from './ws/wsServer.js';
 
 const app = createApp();
 const server = http.createServer(app);
-const simulator = createSimulatorService();
+const wsServer = attachWebSocketServer({ server });
+const simulator = createSimulatorService({
+  onBallPersisted: (payload) => wsServer.broadcastBall(payload),
+});
 
 async function startServer() {
   validateEnv({ requireDb: true, requireJwt: true });
@@ -16,7 +20,7 @@ async function startServer() {
 
   server.listen(env.port, () => {
     console.log(
-      `[Server] Krikbuzz Live API listening on http://localhost:${env.port} (${env.nodeEnv})`
+      `[Server] Krikbuzz Live API & WS listening on http://localhost:${env.port} (${env.nodeEnv})`
     );
   });
 }
@@ -24,6 +28,7 @@ async function startServer() {
 async function shutdown(signal) {
   console.log(`[Server] Received ${signal}. Shutting down gracefully...`);
   simulator.stop();
+  await wsServer.close();
   server.close(async () => {
     await disconnectDatabase();
     process.exit(0);

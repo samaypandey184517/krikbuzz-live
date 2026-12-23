@@ -147,3 +147,17 @@ Records all executed verification checks, commands, and actual results per devel
 | Live server + real MongoDB verification | `node src/server.js` (isolated temp DB `krikbuzz_live_phase4_verify`, `SIMULATOR_INTERVAL_MS=500`) | **PASS** | Verified auto-creation of `demo` match on boot, continuous ball generation (`InitialBalls=2`, `ReplayBallsAfterWait=4`), server stop + restart recovery (`RestartRecoveredCount=9 MinSeq=1 MaxSeq=9` with unbroken sequence continuity), and temp DB cleanup. |
 | Frontend tests & production build | `Set-Location client; node --test tests/authValidators.test.js; npm run build` | **PASS** | `6/6` validator tests passed (`139.04ms`); `vite build` transformed `135 modules` cleanly in `4.16s` (0 errors, existing frontend untouched). |
 | Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | Zero secrets; no `.env` or `node_modules/` staged. |
+
+---
+
+## Phase 5 — WebSocket Server & Missed-Ball Replay (`feat(websocket): add real-time ball streaming and replay`)
+
+**Date:** 2026-12-24  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`, Local MongoDB `8.2.5`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Backend full test suite | `Set-Location server; npm test` | **PASS** | `29/29` subtests across `22` top-level tests passed in `2.71s`:<br>- `ws.test.js` (`4/4` suites): WS connection & query validation (`1008`), same-match broadcast isolation, no broadcast on failed MongoDB persistence, disconnect & offline ball generation + `since` replay in ascending order, zero missing/duplicate balls, slow-DB replay-to-live race condition with buffered events, `3` simultaneous clients, `ping`/`pong` stale socket termination & room cleanup, mid-replay disconnect safety.<br>- **Measured WS Delivery Latency** (10 balls × 3 simultaneous clients): `avg = 1.01ms`, `max = 1.92ms`.<br>- Earlier `auth.test.js`, `models.test.js`, `scoring.test.js`, `simulator.test.js`, `matches.test.js`, `health.test.js` all passed with zero regression. |
+| Live server + real MongoDB + WS stream | `node src/server.js` (temp DB `krikbuzz_live_phase5_verify`, `SIMULATOR_INTERVAL_MS=450`) + `ws` client | **PASS** | Received `4` sequential persisted balls (`seqs=1,2,3,4`, `type="ball"`, `matchId="demo"`) over `ws://127.0.0.1:5056/ws?matchId=demo&since=0`; temp DB cleaned up after check. |
+| Frontend tests & production build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `10/10` unit tests passed in `1.49s` (`6/6` auth validators + `4/4` `wsClient` / `wsReplayHelper`: exponential backoff, URL query builder, duplicate/outdated `seq` ignore, reconnect `since=lastSeq`, clean `disconnect()`). `vite build` transformed `140 modules` in `3.67s` (0 errors). |
+| Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | Zero secrets; no `.env` or `node_modules/` staged. |

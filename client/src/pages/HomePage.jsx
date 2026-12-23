@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import api from '../services/api.js';
 import { MATCH_FILTER_TABS, MOCK_HIGHLIGHTS, MOCK_MATCHES } from '../data/mockMatches.js';
 import HeroLiveMatch from '../components/match/HeroLiveMatch.jsx';
 import MatchFilters from '../components/match/MatchFilters.jsx';
@@ -8,6 +10,22 @@ import UpcomingFixtures from '../components/match/UpcomingFixtures.jsx';
 
 function HomePage() {
   const [activeFilter, setActiveFilter] = useState('all');
+  const [liveDemoMatch, setLiveDemoMatch] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get('/matches')
+      .then((res) => {
+        if (!active) return;
+        const found = res.data?.data?.matches?.find((m) => m.id === 'demo');
+        if (found) setLiveDemoMatch(found);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const featuredMatch = useMemo(
     () => MOCK_MATCHES.find((match) => match.isFeatured) || MOCK_MATCHES[0],
@@ -43,6 +61,28 @@ function HomePage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-12 px-4 py-8 sm:px-6 sm:py-10">
+      {/* Optional Live Backend Simulator Strip (when backend is online) */}
+      {liveDemoMatch && (
+        <section className="flex flex-col justify-between gap-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 sm:flex-row sm:items-center sm:px-6">
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">
+              Live WebSocket Simulator Active • Seq #{liveDemoMatch.latestSeq}
+            </p>
+            <p className="text-sm font-bold text-white sm:text-base">
+              {liveDemoMatch.title} — {liveDemoMatch.score?.battingTeam}{' '}
+              {liveDemoMatch.score?.runs}/{liveDemoMatch.score?.wickets} (
+              {liveDemoMatch.score?.overs} ov)
+            </p>
+          </div>
+          <Link
+            to="/matches/demo"
+            className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-navy-950 transition hover:bg-emerald-400 sm:text-sm"
+          >
+            Open Live WS Stream →
+          </Link>
+        </section>
+      )}
+
       {/* Hero Featured Live Match */}
       <HeroLiveMatch match={featuredMatch} />
 
