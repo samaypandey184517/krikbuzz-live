@@ -3,13 +3,44 @@ import env, { validateEnv } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import createApp from './app.js';
 import createSimulatorService from './services/simulatorService.js';
+import createPredictionService from './services/predictionService.js';
+import createLeaderboardService from './services/leaderboardService.js';
 import attachWebSocketServer from './ws/wsServer.js';
 
 const app = createApp();
 const server = http.createServer(app);
 const wsServer = attachWebSocketServer({ server });
+const predictionService = createPredictionService();
+const leaderboardService = createLeaderboardService();
+
 const simulator = createSimulatorService({
   onBallPersisted: (payload) => wsServer.broadcastBall(payload),
+  onOverComplete: async ({ matchId, matchCycle, innings, over, runs }) => {
+    const settlement = await predictionService.settleOverPredictions({
+      matchId,
+      matchCycle,
+      innings,
+      over,
+      actualRuns: runs,
+    });
+
+    if (settlement.settledCount > 0) {
+      wsServer.broadcastMatchEvent(matchId, {
+        type: 'prediction_settled',
+        innings,
+        over,
+        actualRuns: runs,
+        actualBucket: settlement.actualBucket,
+        settledCount: settlement.settledCount,
+      });
+
+      const leaderboard = await leaderboardService.getMatchLeaderboard(matchId);
+      wsServer.broadcastMatchEvent(matchId, {
+        type: 'leaderboard_update',
+        entries: leaderboard.entries,
+      });
+    }
+  },
 });
 
 async function startServer() {

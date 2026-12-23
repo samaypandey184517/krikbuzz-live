@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
+import { ALLOWED_BUCKETS } from '../models/Prediction.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MIN_PASSWORD_LENGTH = 8;
@@ -90,5 +91,30 @@ export function validateSinceQuery(req, _res, next) {
   }
 
   req.validatedSince = Number(str);
+  return next();
+}
+
+export function validatePredictionBody(req, _res, next) {
+  const raw = req.body && typeof req.body === 'object' ? req.body : {};
+  const innings = Number(raw.innings);
+  const over = Number(raw.over);
+  const bucket = typeof raw.bucket === 'string' ? raw.bucket.trim() : '';
+  const details = [];
+
+  if (innings !== 1 && innings !== 2) {
+    details.push('innings must be 1 or 2.');
+  }
+  if (!Number.isInteger(over) || over < 1 || over > 50) {
+    details.push('over must be an integer between 1 and 50.');
+  }
+  if (!ALLOWED_BUCKETS.includes(bucket)) {
+    details.push(`bucket must be one of: ${ALLOWED_BUCKETS.join(', ')}.`);
+  }
+
+  if (details.length > 0) {
+    return next(new AppError(details[0], 400, 'VALIDATION_ERROR', details));
+  }
+
+  req.validatedBody = { innings, over, bucket };
   return next();
 }

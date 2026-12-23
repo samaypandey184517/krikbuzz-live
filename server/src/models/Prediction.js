@@ -1,5 +1,7 @@
 import mongoose from 'mongoose';
 
+export const ALLOWED_BUCKETS = ['0-5', '6-10', '11+'];
+
 const predictionSchema = new mongoose.Schema(
   {
     userId: {
@@ -8,51 +10,59 @@ const predictionSchema = new mongoose.Schema(
       required: true,
     },
     matchId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Match',
+      type: String,
       required: true,
+      trim: true,
+    },
+    matchCycle: {
+      type: Number,
+      required: true,
+      default: 1,
+      min: 1,
     },
     innings: {
       type: Number,
       required: true,
       enum: [1, 2],
     },
-    targetOver: {
+    over: {
       type: Number,
       required: true,
       min: 1,
       max: 50,
+      default() {
+        return this.targetOver;
+      },
     },
-    predictedRuns: {
+    // Compatibility alias
+    targetOver: {
       type: Number,
-      required: true,
-      min: 0,
-      max: 36,
+      min: 1,
+      max: 50,
     },
-    predictedWickets: {
+    bucket: {
+      type: String,
+      required: true,
+      enum: ALLOWED_BUCKETS,
+    },
+    actualRuns: {
       type: Number,
-      required: true,
+      default: null,
       min: 0,
-      max: 10,
     },
-    predictedBoundary: {
+    actualBucket: {
+      type: String,
+      enum: [...ALLOWED_BUCKETS, null],
+      default: null,
+    },
+    isCorrect: {
       type: Boolean,
-      required: true,
-    },
-    actual: {
-      runs: { type: Number, default: null },
-      wickets: { type: Number, default: null },
-      hasBoundary: { type: Boolean, default: null },
+      default: false,
     },
     pointsAwarded: {
       type: Number,
       default: 0,
       min: 0,
-    },
-    breakdown: {
-      runsPoints: { type: Number, default: 0 },
-      wicketPoints: { type: Number, default: 0 },
-      boundaryPoints: { type: Number, default: 0 },
     },
     status: {
       type: String,
@@ -77,11 +87,21 @@ const predictionSchema = new mongoose.Schema(
   }
 );
 
+predictionSchema.pre('validate', function syncOverAliases(next) {
+  if (this.over === undefined && this.targetOver !== undefined) {
+    this.over = this.targetOver;
+  } else if (this.targetOver === undefined && this.over !== undefined) {
+    this.targetOver = this.over;
+  }
+  next();
+});
+
 predictionSchema.index(
-  { userId: 1, matchId: 1, innings: 1, targetOver: 1 },
+  { userId: 1, matchId: 1, matchCycle: 1, innings: 1, over: 1 },
   { unique: true }
 );
-predictionSchema.index({ matchId: 1, innings: 1, targetOver: 1, status: 1 });
+predictionSchema.index({ matchId: 1, matchCycle: 1, innings: 1, over: 1, status: 1 });
+predictionSchema.index({ matchId: 1, status: 1 });
 
 const Prediction = mongoose.model('Prediction', predictionSchema);
 

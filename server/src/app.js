@@ -5,10 +5,14 @@ import env from './config/env.js';
 import User from './models/User.js';
 import Match from './models/Match.js';
 import Ball from './models/Ball.js';
+import Prediction from './models/Prediction.js';
 import createAuthService from './services/authService.js';
 import createMatchService from './services/matchService.js';
+import createPredictionService from './services/predictionService.js';
+import createLeaderboardService from './services/leaderboardService.js';
 import createAuthController from './controllers/authController.js';
 import createMatchController from './controllers/matchController.js';
+import createPredictionController from './controllers/predictionController.js';
 import createAuthMiddleware from './middleware/auth.js';
 import createAuthRoutes from './routes/authRoutes.js';
 import createMatchRoutes from './routes/matchRoutes.js';
@@ -19,6 +23,7 @@ export function createApp({
   userModel = User,
   matchModel = Match,
   ballModel = Ball,
+  predictionModel = Prediction,
   getJwtSecret = () => env.jwtSecret,
   getJwtExpiresIn = () => env.jwtExpiresIn,
   disableRateLimit = false,
@@ -40,9 +45,23 @@ export function createApp({
     getJwtExpiresIn,
   });
   const matchService = createMatchService({ matchModel, ballModel });
+  const predictionService = createPredictionService({
+    predictionModel,
+    matchModel,
+    userModel,
+  });
+  const leaderboardService = createLeaderboardService({
+    predictionModel,
+    matchModel,
+    userModel,
+  });
 
   const authController = createAuthController(authService);
   const matchController = createMatchController(matchService);
+  const predictionController = createPredictionController({
+    predictionService,
+    leaderboardService,
+  });
   const { verifyToken, requireAdmin } = createAuthMiddleware({
     userModel,
     getJwtSecret,
@@ -54,7 +73,11 @@ export function createApp({
     requireAdmin,
     disableRateLimit,
   });
-  const matchRouter = createMatchRoutes({ matchController });
+  const matchRouter = createMatchRoutes({
+    matchController,
+    predictionController,
+    verifyToken,
+  });
   const apiRouter = createApiRouter({ authRouter, matchRouter });
 
   app.use('/api', apiRouter);

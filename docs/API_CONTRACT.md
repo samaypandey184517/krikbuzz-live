@@ -287,48 +287,46 @@
 
 ---
 
-## 5. Predictions (`/api/matches/:matchId/predictions`)
+## 5. Predictions (`/api/matches/:id/predictions`)
 
-### `POST /api/matches/:matchId/predictions`
-- **Auth:** `fan` or `admin`
-- **Behavior:** Creates or updates user's prediction for an unlocked upcoming over. Returns `409 OVER_LOCKED` if `targetOver` has already started or completed.
+### `POST /api/matches/:id/predictions`
+- **Auth:** `fan` or `admin` (authenticated users only; `401` if unauthenticated)
+- **Behavior:** Submits a single over prediction before the target over begins. Returns `409 OVER_LOCKED` immediately once the over starts (any legal or extra ball) or completes, and `409 DUPLICATE_PREDICTION` if the fan already predicted that `(matchId, matchCycle, innings, over)`.
 - **Request Body:**
 ```json
 {
   "innings": 1,
-  "targetOver": 6,
-  "predictedRuns": 9,
-  "predictedWickets": 0,
-  "predictedBoundary": true
+  "over": 5,
+  "bucket": "6-10"
 }
 ```
-- **Response `201` (or `200` on update before lock):**
+- **Allowed Buckets:** `"0-5"`, `"6-10"`, `"11+"`
+- **Scoring Rules (Settled once when over completes):**
+  - **Correct bucket:** `+10` points
+  - **Adjacent bucket** (`0-5` ↔ `6-10` or `6-10` ↔ `11+`): `+3` points
+  - **Incorrect bucket** (`0-5` ↔ `11+`): `0` points
+- **Response `201`:**
 ```json
 {
   "success": true,
-  "data": {
-    "prediction": {
-      "id": "6770...",
-      "matchId": "6768...",
-      "innings": 1,
-      "targetOver": 6,
-      "predictedRuns": 9,
-      "predictedWickets": 0,
-      "predictedBoundary": true,
-      "status": "pending",
-      "pointsAwarded": 0
-    }
-  }
+  "prediction": {
+    "id": "6770...",
+    "userId": "6767...",
+    "matchId": "demo",
+    "matchCycle": 1,
+    "innings": 1,
+    "over": 5,
+    "bucket": "6-10",
+    "status": "pending",
+    "pointsAwarded": 0
+  },
+  "data": { "prediction": { "...": "same" } }
 }
 ```
 
-### `GET /api/matches/:matchId/predictions/me`
+### `GET /api/matches/:id/predictions/me`
 - **Auth:** `fan` or `admin`
-- **Response `200`:** Returns logged-in user's predictions for that match (including `actual`, `pointsAwarded`, and `breakdown` once settled).
-
-### `GET /api/predictions/me`
-- **Auth:** `fan` or `admin`
-- **Response `200`:** Returns logged-in user's prediction history across all matches (for `ProfilePage`).
+- **Response `200`:** Returns logged-in user's predictions for that match (including `actualRuns`, `actualBucket`, `isCorrect`, and `pointsAwarded` once settled).
 
 ---
 
@@ -360,9 +358,29 @@
 }
 ```
 
-### `GET /api/matches/:matchId/leaderboard`
-- **Auth:** Public (uses `optionalAuth` to return `myRank`)
-- **Response `200`:** Same shape with `scope: "match"` and `matchId`.
+### `GET /api/matches/:id/leaderboard`
+- **Auth:** Public
+- **Response `200`:**
+```json
+{
+  "success": true,
+  "data": {
+    "scope": "match",
+    "matchId": "demo",
+    "entries": [
+      {
+        "rank": 1,
+        "userId": "6767...",
+        "name": "Rahul Sharma",
+        "totalPoints": 20,
+        "correctPredictions": 2,
+        "predictionsCount": 2,
+        "accuracyPercent": 100
+      }
+    ]
+  }
+}
+```
 
 ---
 

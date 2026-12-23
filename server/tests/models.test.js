@@ -83,18 +83,27 @@ test('Ball model defines unique { matchId, seq } index and validates delivery fi
   assert.equal(seqIndex?.[1]?.unique, true);
 });
 
-test('Prediction model enforces bounds and unique over prediction index', () => {
+test('Prediction model enforces valid bucket and unique over prediction index', () => {
   const invalid = new Prediction({
     userId: new mongoose.Types.ObjectId(),
-    matchId: new mongoose.Types.ObjectId(),
+    matchId: 'demo',
+    matchCycle: 1,
     innings: 1,
-    targetOver: 1,
-    predictedRuns: 50,
-    predictedWickets: 0,
-    predictedBoundary: true,
+    over: 1,
+    bucket: '100+',
   });
   const err = invalid.validateSync();
-  assert.ok(err.errors.predictedRuns);
+  assert.ok(err.errors.bucket);
+
+  const valid = new Prediction({
+    userId: new mongoose.Types.ObjectId(),
+    matchId: 'demo',
+    matchCycle: 1,
+    innings: 1,
+    over: 2,
+    bucket: '6-10',
+  });
+  assert.equal(valid.validateSync(), undefined);
 
   const uniquePredIndex = Prediction.schema
     .indexes()
@@ -102,8 +111,9 @@ test('Prediction model enforces bounds and unique over prediction index', () => 
       ([fields]) =>
         fields.userId === 1 &&
         fields.matchId === 1 &&
+        fields.matchCycle === 1 &&
         fields.innings === 1 &&
-        fields.targetOver === 1
+        fields.over === 1
     );
   assert.equal(uniquePredIndex?.[1]?.unique, true);
 });

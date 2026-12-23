@@ -2,7 +2,7 @@
 
 A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
 
-> **Current Phase:** Phase 5 Complete — Native `ws` WebSocket Server (`/ws?matchId=demo&since=<seq>`), MongoDB-authoritative missed-ball replay with race-free live buffering, ping/pong heartbeat cleanup, frontend `wsClient` with exponential backoff + sequence deduplication, `ConnectionBadge`, and live `/matches/demo` stream view. Phase 6 (Prediction Engine & Live Leaderboard) is next.
+> **Current Phase:** Phase 6 Complete — Over Prediction Engine (`POST /api/matches/:id/predictions`, buckets `0-5` / `6-10` / `11+`, server-side over locking, unique DB constraints, idempotent atomic over-completion scoring `10 / 3 / 0`, and `GET /api/matches/:id/leaderboard`). Phase 7 (Real-Time Fan Chat) is next.
 
 ---
 

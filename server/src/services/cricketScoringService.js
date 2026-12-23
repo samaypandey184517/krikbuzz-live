@@ -459,6 +459,7 @@ export function applyDeliveryToMatch(rawMatchState, deliveryInput) {
   // Check over completion
   const isOverComplete = isLegal && innings.legalBalls % 6 === 0;
   let eventType = 'ball';
+  let completedOverSummary = null;
 
   if (isOverComplete) {
     eventType = 'over_end';
@@ -470,6 +471,13 @@ export function applyDeliveryToMatch(rawMatchState, deliveryInput) {
       innings.currentBowler.maidens += 1;
       syncCardBowler(innings.bowlingCard, innings.currentBowler);
     }
+    completedOverSummary = {
+      innings: matchState.currentInnings,
+      over: over + 1,
+      runs: innings.currentOver.runs,
+      wickets: innings.currentOver.wickets,
+      hasBoundary: innings.currentOver.hasBoundary,
+    };
     innings.completedOvers.push({ ...innings.currentOver });
     innings.currentOver = {
       overNumber: over + 1,
@@ -606,5 +614,5 @@ export function applyDeliveryToMatch(rawMatchState, deliveryInput) {
     },
   };
 
-  return { matchState, ballPayload };
+  return { matchState, ballPayload, completedOver: completedOverSummary };
 }

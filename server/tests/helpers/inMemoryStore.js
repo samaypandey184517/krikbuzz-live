@@ -1,6 +1,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import createApp from '../../src/app.js';
+import { ALLOWED_BUCKETS } from '../../src/models/Prediction.js';
 
 export const TEST_JWT_SECRET = 'krikbuzz-test-secret-key-at-least-32-chars';
 
@@ -42,6 +43,28 @@ export function createInMemoryUserModel() {
     async findById(id) {
       const match = users.find((u) => String(u._id) === String(id));
       return match ? cloneSafe(match) : null;
+    },
+
+    async find(query = {}) {
+      if (query._id && Array.isArray(query._id.$in)) {
+        const idSet = new Set(query._id.$in.map(String));
+        return users.filter((u) => idSet.has(String(u._id))).map(cloneSafe);
+      }
+      return users.map(cloneSafe);
+    },
+
+    async findByIdAndUpdate(id, update = {}) {
+      const match = users.find((u) => String(u._id) === String(id));
+      if (!match) return null;
+      if (update.$inc) {
+        for (const [key, delta] of Object.entries(update.$inc)) {
+          match[key] = (Number(match[key]) || 0) + Number(delta);
+        }
+      }
+      if (update.$set) {
+        Object.assign(match, update.$set);
+      }
+      return cloneSafe(match);
     },
 
     async create(payload) {
@@ -230,16 +253,123 @@ export function createInMemoryBallModel(seedBalls = []) {
   };
 }
 
+export function createInMemoryPredictionModel() {
+  const predictions = [];
+
+  return {
+    _items: predictions,
+
+    async findOne(query = {}) {
+      const found = predictions.find((p) => {
+        if (query.userId !== undefined && String(p.userId) !== String(query.userId)) return false;
+        if (query.matchId !== undefined && p.matchId !== query.matchId) return false;
+        if (query.matchCycle !== undefined && p.matchCycle !== query.matchCycle) return false;
+        if (query.innings !== undefined && p.innings !== query.innings) return false;
+        if (query.over !== undefined && p.over !== query.over) return false;
+        return true;
+      });
+      return found ? { ...found } : null;
+    },
+
+    find(query = {}) {
+      const filtered = predictions.filter((p) => {
+        if (query.userId !== undefined && String(p.userId) !== String(query.userId)) return false;
+        if (query.matchId !== undefined && p.matchId !== query.matchId) return false;
+        if (query.matchCycle !== undefined && p.matchCycle !== query.matchCycle) return false;
+        if (query.innings !== undefined && p.innings !== query.innings) return false;
+        if (query.over !== undefined && p.over !== query.over) return false;
+        if (query.status !== undefined && p.status !== query.status) return false;
+        return true;
+      });
+
+      return {
+        sort(spec = {}) {
+          const dir = spec.createdAt === -1 ? -1 : 1;
+          return Promise.resolve(
+            [...filtered]
+              .sort((a, b) => (a.createdAt - b.createdAt) * dir)
+              .map((p) => ({ ...p }))
+          );
+        },
+        then(resolve, reject) {
+          return Promise.resolve(filtered.map((p) => ({ ...p }))).then(resolve, reject);
+        },
+      };
+    },
+
+    async create(payload) {
+      if (!ALLOWED_BUCKETS.includes(payload.bucket)) {
+        const valErr = new Error('Invalid bucket');
+        valErr.name = 'ValidationError';
+        throw valErr;
+      }
+
+      const duplicate = predictions.some(
+        (p) =>
+          String(p.userId) === String(payload.userId) &&
+          p.matchId === payload.matchId &&
+          p.matchCycle === (payload.matchCycle || 1) &&
+          p.innings === payload.innings &&
+          p.over === payload.over
+      );
+
+      if (duplicate) {
+        const dup = new Error('Duplicate prediction');
+        dup.code = 11000;
+        throw dup;
+      }
+
+      const id = createObjectId();
+      const doc = {
+        _id: id,
+        id,
+        userId: payload.userId,
+        matchId: payload.matchId,
+        matchCycle: payload.matchCycle || 1,
+        innings: payload.innings,
+        over: payload.over,
+        targetOver: payload.over,
+        bucket: payload.bucket,
+        actualRuns: null,
+        actualBucket: null,
+        isCorrect: false,
+        pointsAwarded: 0,
+        status: payload.status || 'pending',
+        settledAt: null,
+        createdAt: new Date(),
+      };
+      predictions.push(doc);
+      return { ...doc };
+    },
+
+    async findOneAndUpdate(filter = {}, update = {}) {
+      const found = predictions.find((p) => {
+        if (filter._id !== undefined && String(p._id) !== String(filter._id)) return false;
+        if (filter.status !== undefined && p.status !== filter.status) return false;
+        return true;
+      });
+      if (!found) return null;
+
+      if (update.$set) {
+        Object.assign(found, update.$set);
+      }
+      return { ...found };
+    },
+  };
+}
+
 export async function startIsolatedServer({
   userModel = createInMemoryUserModel(),
   matchModel = createInMemoryMatchModel(),
   ballModel = createInMemoryBallModel(),
+  predictionModel = createInMemoryPredictionModel(),
   jwtSecret = TEST_JWT_SECRET,
 } = {}) {
   const app = createApp({
     userModel,
     matchModel,
     ballModel,
+    predictionModel,
     getJwtSecret: () => jwtSecret,
     getJwtExpiresIn: () => '1h',
     disableRateLimit: true,
@@ -255,6 +385,7 @@ export async function startIsolatedServer({
     userModel,
     matchModel,
     ballModel,
+    predictionModel,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
 }

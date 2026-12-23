@@ -161,3 +161,16 @@ Records all executed verification checks, commands, and actual results per devel
 | Live server + real MongoDB + WS stream | `node src/server.js` (temp DB `krikbuzz_live_phase5_verify`, `SIMULATOR_INTERVAL_MS=450`) + `ws` client | **PASS** | Received `4` sequential persisted balls (`seqs=1,2,3,4`, `type="ball"`, `matchId="demo"`) over `ws://127.0.0.1:5056/ws?matchId=demo&since=0`; temp DB cleaned up after check. |
 | Frontend tests & production build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `10/10` unit tests passed in `1.49s` (`6/6` auth validators + `4/4` `wsClient` / `wsReplayHelper`: exponential backoff, URL query builder, duplicate/outdated `seq` ignore, reconnect `since=lastSeq`, clean `disconnect()`). `vite build` transformed `140 modules` in `3.67s` (0 errors). |
 | Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | Zero secrets; no `.env` or `node_modules/` staged. |
+
+---
+
+## Phase 6 — Over Prediction Engine & Match Leaderboard (`feat(predictions): implement prediction engine`)
+
+**Date:** 2026-12-24  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Backend full test suite | `Set-Location server; npm test` | **PASS** | `32/32` subtests across `25` top-level tests passed in `2.95s`:<br>- `predictions.test.js` (`3/3` suites): bucket scoring (`10` exact, `3` adjacent, `0` non-adjacent), auth required (`401`), bucket validation (`400`), valid prediction (`201`), duplicate prevention (`409 DUPLICATE_PREDICTION`), concurrent duplicate race safety (`[201, 409]`), immediate lock on over start (`409 OVER_LOCKED` even after a wide), atomic idempotent settlement (concurrent double-settle returns `0` settled), and `GET /api/matches/demo/leaderboard` ranking (`rank`, `name`, `totalPoints`, `correctPredictions`).<br>- Earlier `auth.test.js`, `models.test.js`, `scoring.test.js`, `simulator.test.js`, `ws.test.js`, `matches.test.js`, `health.test.js` all passed with zero regression. |
+| Frontend tests & build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `10/10` unit tests passed; `vite build` transformed `140 modules` in `3.48s` (0 errors; frontend untouched in Phase 6). |
+| Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | Zero secrets; no `.env` or `node_modules/` staged. |

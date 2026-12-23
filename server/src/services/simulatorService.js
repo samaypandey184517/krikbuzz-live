@@ -80,6 +80,7 @@ export function createSimulatorService({
   rng = Math.random,
   registry = globalThis[globalRegistryKey],
   onBallPersisted = null,
+  onOverComplete = null,
   logger = console,
 } = {}) {
   const matchKey = DEMO_MATCH_SLUG;
@@ -180,7 +181,7 @@ export function createSimulatorService({
       const delivery =
         customDelivery || pickWeightedOutcome(rng, bowlingTeam?.players || []);
 
-      const { matchState: nextState, ballPayload } = applyDeliveryToMatch(
+      const { matchState: nextState, ballPayload, completedOver } = applyDeliveryToMatch(
         workingState,
         delivery
       );
@@ -189,15 +190,25 @@ export function createSimulatorService({
       const savedBall = await ballModel.create(ballPayload);
       await persistMatchUpdate(matchDoc, nextState);
 
+      const resolvedMatchId = nextState.slug || String(nextState.id || nextState._id);
+
       if (typeof onBallPersisted === 'function') {
         onBallPersisted({
-          matchId: nextState.slug || String(nextState.id || nextState._id),
+          matchId: resolvedMatchId,
           ball: savedBall,
           match: nextState,
         });
       }
 
-      return { match: nextState, ball: savedBall };
+      if (completedOver && typeof onOverComplete === 'function') {
+        await onOverComplete({
+          matchId: resolvedMatchId,
+          matchCycle: nextState.matchCycle || 1,
+          ...completedOver,
+        });
+      }
+
+      return { match: nextState, ball: savedBall, completedOver };
     });
   }
 

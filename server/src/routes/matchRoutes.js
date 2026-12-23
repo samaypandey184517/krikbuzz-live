@@ -1,7 +1,15 @@
 import { Router } from 'express';
-import { validateMatchIdParam, validateSinceQuery } from '../middleware/validate.js';
+import {
+  validateMatchIdParam,
+  validatePredictionBody,
+  validateSinceQuery,
+} from '../middleware/validate.js';
 
-export function createMatchRoutes({ matchController }) {
+export function createMatchRoutes({
+  matchController,
+  predictionController,
+  verifyToken,
+}) {
   const router = Router();
 
   router.get('/', matchController.listMatches);
@@ -12,6 +20,27 @@ export function createMatchRoutes({ matchController }) {
     validateSinceQuery,
     matchController.getMatchBalls
   );
+
+  if (predictionController && verifyToken) {
+    router.post(
+      '/:id/predictions',
+      verifyToken,
+      validateMatchIdParam('id'),
+      validatePredictionBody,
+      predictionController.createPrediction
+    );
+    router.get(
+      '/:id/predictions/me',
+      verifyToken,
+      validateMatchIdParam('id'),
+      predictionController.getMyPredictions
+    );
+    router.get(
+      '/:id/leaderboard',
+      validateMatchIdParam('id'),
+      predictionController.getMatchLeaderboard
+    );
+  }
 
   return router;
 }

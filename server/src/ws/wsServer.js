@@ -115,6 +115,15 @@ export function attachWebSocketServer({
     }
   }
 
+  function broadcastMatchEvent(matchId, payload) {
+    const clients = roomManager.getClients(matchId);
+    for (const client of clients) {
+      if (client.mode === 'live' && client.ws.readyState === WebSocket.OPEN) {
+        sendJson(client.ws, { matchId, ...payload });
+      }
+    }
+  }
+
   async function findMatch(matchId) {
     if (matchId === 'demo') {
       return matchModel.findOne({ slug: 'demo' });
@@ -312,6 +321,7 @@ export function attachWebSocketServer({
     wss,
     roomManager,
     broadcastBall,
+    broadcastMatchEvent,
     close,
   };
 }
