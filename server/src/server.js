@@ -1,5 +1,5 @@
 import http from 'node:http';
-import env from './config/env.js';
+import env, { validateEnv } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
 import createApp from './app.js';
 
@@ -7,6 +7,7 @@ const app = createApp();
 const server = http.createServer(app);
 
 async function startServer() {
+  validateEnv({ requireDb: true, requireJwt: true });
   await connectDatabase();
 
   server.listen(env.port, () => {
@@ -28,6 +29,6 @@ process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 startServer().catch((error) => {
-  console.error('[Server] Fatal startup error:', error);
+  console.error('[Server] Fatal startup error:', error.message);
   process.exit(1);
 });

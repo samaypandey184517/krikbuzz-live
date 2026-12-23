@@ -1,0 +1,66 @@
+import mongoose from 'mongoose';
+import AppError from '../utils/AppError.js';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const MIN_PASSWORD_LENGTH = 8;
+
+export function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+export function validateSignupBody(req, _res, next) {
+  const raw = req.body && typeof req.body === 'object' ? req.body : {};
+  const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+  const email = normalizeEmail(raw.email);
+  const password = typeof raw.password === 'string' ? raw.password : '';
+  const details = [];
+
+  if (!name || name.length < 2 || name.length > 60) {
+    details.push('Name must be between 2 and 60 characters.');
+  }
+  if (!email || !EMAIL_REGEX.test(email)) {
+    details.push('A valid email address is required.');
+  }
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    details.push(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
+  }
+
+  if (details.length > 0) {
+    return next(new AppError(details[0], 400, 'VALIDATION_ERROR', details));
+  }
+
+  // Pick only allowlisted fields so role/stats cannot be mass-assigned.
+  req.validatedBody = { name, email, password };
+  return next();
+}
+
+export function validateLoginBody(req, _res, next) {
+  const raw = req.body && typeof req.body === 'object' ? req.body : {};
+  const email = normalizeEmail(raw.email);
+  const password = typeof raw.password === 'string' ? raw.password : '';
+  const details = [];
+
+  if (!email || !EMAIL_REGEX.test(email)) {
+    details.push('A valid email address is required.');
+  }
+  if (!password) {
+    details.push('Password is required.');
+  }
+
+  if (details.length > 0) {
+    return next(new AppError(details[0], 400, 'VALIDATION_ERROR', details));
+  }
+
+  req.validatedBody = { email, password };
+  return next();
+}
+
+export function validateObjectIdParam(paramName) {
+  return (req, _res, next) => {
+    const value = req.params?.[paramName];
+    if (!mongoose.isValidObjectId(value)) {
+      return next(new AppError(`Invalid ${paramName} parameter.`, 400, 'VALIDATION_ERROR'));
+    }
+    return next();
+  };
+}

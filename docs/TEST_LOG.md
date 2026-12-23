@@ -117,3 +117,19 @@ Records all executed verification checks, commands, and actual results per devel
 
 ### Notes / Manual Verification Pending
 - Interactive browser checks for `/profile` filter tabs (`All` / `Settled` / `Pending`), `/admin` section tabs (`Match Operations` / `Create Match` / `Moderation`), simulator buttons, manual ball recording, match creation validation, and chat hide/restore toggles should be verified interactively at `http://localhost:5173/profile` and `http://localhost:5173/admin`.
+
+---
+
+## Phase 3 — Backend Foundation & Authentication (`feat(auth): implement JWT authentication`)
+
+**Date:** 2026-12-23  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Backend full test suite | `Set-Location server; npm test` | **PASS** | `18/18` subtests across `11` top-level tests passed in `27.72s` (0 warnings after removing duplicate email index in `User.js`):<br>- `auth.test.js` (`7/7`): signup (`201`, password hashed with bcrypt, role locked to `fan`), duplicate email (`409 EMAIL_EXISTS`), invalid email/missing fields (`400`), login success/wrong password (`200`/`401`), `/api/auth/me` JWT protection (`200`/`401`), RBAC blocking fan (`403`) & allowing seeded admin (`200`), duplicate/placeholder seed protection.<br>- `models.test.js` (`6/6`): Mongoose schema validation, unique indexes, `passwordHash` JSON stripping across `User`, `Match`, `Ball`, `Prediction`, `Chat`, plus `validateEnv` checks.<br>- `matches.test.js` (`2/2`): empty `GET /api/matches` (`200`), status filter, single match, invalid ObjectId (`400`), missing match (`404`), malformed JSON (`400`).<br>- `health.test.js` (`2/2`): `GET /api/health` (`{ status: "ok" }`) and `404` envelope.<br>*(Note: Used isolated in-memory Mongoose-compatible store in `tests/helpers/inMemoryStore.js` so production/Atlas DB is never touched. Inside sandbox, HTTP loopback `fetch` is blocked; ran outside sandbox with `BypassSandbox`.)* |
+| Frontend tests & production build | `Set-Location client; node --test tests/authValidators.test.js; npm run build` | **PASS** | `6/6` frontend validator tests passed (`254.19ms`); `vite build` transformed `135 modules` cleanly in `51.74s` (0 errors, existing frontend untouched). |
+| Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | No `.env`, API keys, real passwords, or `node_modules/` staged; only placeholder `.env.example` files tracked. |
+
+### Notes
+- Live MongoDB Atlas connection and `npm run seed:admin` against real Atlas depend on the user creating `server/.env` locally with their real `MONGODB_URI`, `JWT_SECRET`, and `ADMIN_*` values (never committed).

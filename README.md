@@ -2,7 +2,7 @@
 
 A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
 
-> **Current Phase:** Phase 2E Complete — Login, Signup, Fan Profile (`/profile`), and Admin Match Dashboard (`/admin` with simulator controls, manual ball input, match creator, and chat moderation UI using simulated demo data). Backend API health endpoint verified in Phase 1; Backend Auth (Phase 3) is next.
+> **Current Phase:** Phase 3 Complete — Backend Foundation, Mongoose Models (`User`, `Match`, `Ball`, `Prediction`, `Chat`), JWT Authentication (`/api/auth/signup`, `/api/auth/login`, `/api/auth/me`), RBAC middleware, `seedAdmin.js`, and MongoDB-backed `GET /api/matches` + `GET /api/matches/:matchId`. Phase 4 (Match Engine & Cricket Simulator) is next.
 
 ---
 
@@ -98,6 +98,7 @@ Frontend runs at `http://localhost:5173`. Vite proxies `/api` and `/ws` requests
 ### Backend (`server/`)
 - `npm run dev` — Start server with Node file watcher (`node --watch src/server.js`)
 - `npm start` — Start production server
+- `npm run seed:admin` — Seed an admin account safely from `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `server/.env`
 - `npm test` — Run backend tests (`node --test`)
 
 ### Frontend (`client/`)

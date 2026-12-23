@@ -1,22 +1,17 @@
 import mongoose from 'mongoose';
 import env from './env.js';
 
-export async function connectDatabase() {
-  if (!env.mongodbUri) {
-    console.warn(
-      '[DB] MONGODB_URI is not set. Starting server without a database connection.'
-    );
-    return false;
+export async function connectDatabase(uri = env.mongodbUri) {
+  if (!uri) {
+    throw new Error('[DB] MONGODB_URI is not configured.');
   }
 
-  try {
-    await mongoose.connect(env.mongodbUri);
-    console.log('[DB] Connected to MongoDB.');
-    return true;
-  } catch (error) {
-    console.error('[DB] MongoDB connection failed:', error.message);
-    return false;
-  }
+  await mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 10000,
+  });
+
+  console.log('[DB] Connected to MongoDB.');
+  return mongoose.connection;
 }
 
 export async function disconnectDatabase() {

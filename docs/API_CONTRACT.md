@@ -63,7 +63,7 @@
 
 ## 3. Authentication (`/api/auth`)
 
-### `POST /api/auth/register`
+### `POST /api/auth/signup` (Alias: `POST /api/auth/register`)
 - **Auth:** Public (rate-limited)
 - **Note:** Always assigns `role: "fan"`. Any `role` sent in body is ignored.
 - **Request Body:**
@@ -78,6 +78,14 @@
 ```json
 {
   "success": true,
+  "token": "<jwt>",
+  "user": {
+    "id": "6767...",
+    "name": "Rahul Sharma",
+    "email": "rahul@example.com",
+    "role": "fan",
+    "totalPoints": 0
+  },
   "data": {
     "token": "<jwt>",
     "user": {
@@ -100,7 +108,7 @@
   "password": "StrongPassword123!"
 }
 ```
-- **Response `200`:** Same shape as `/register` (`token` + `user`).
+- **Response `200`:** Same shape as `/signup` (`token`, `user`, and `data`).
 
 ### `GET /api/auth/me`
 - **Auth:** `fan` or `admin`
@@ -108,6 +116,16 @@
 ```json
 {
   "success": true,
+  "user": {
+    "id": "6767...",
+    "name": "Rahul Sharma",
+    "email": "rahul@example.com",
+    "role": "fan",
+    "totalPoints": 24,
+    "exactPredictions": 2,
+    "predictionsCount": 4,
+    "currentStreak": 1
+  },
   "data": {
     "user": {
       "id": "6767...",
@@ -122,6 +140,10 @@
   }
 }
 ```
+
+### `GET /api/auth/admin-check`
+- **Auth:** `admin` only (`403 FORBIDDEN` for `fan`)
+- **Response `200`:** `{ "success": true, "data": { "authorized": true, "role": "admin" } }`
 
 ---
 
