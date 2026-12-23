@@ -3,9 +3,9 @@ import mongoose from 'mongoose';
 const chatSchema = new mongoose.Schema(
   {
     matchId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Match',
+      type: String,
       required: true,
+      trim: true,
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -30,6 +30,11 @@ const chatSchema = new mongoose.Schema(
       minlength: 1,
       maxlength: 300,
     },
+    moderationStatus: {
+      type: String,
+      enum: ['approved'],
+      default: 'approved',
+    },
     isDeleted: {
       type: Boolean,
       default: false,
@@ -45,6 +50,7 @@ const chatSchema = new mongoose.Schema(
     toJSON: {
       transform(_doc, ret) {
         ret.id = String(ret._id);
+        ret.text = ret.message;
         delete ret._id;
         delete ret.__v;
         return ret;

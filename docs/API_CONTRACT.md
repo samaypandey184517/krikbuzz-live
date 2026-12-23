@@ -410,42 +410,69 @@
 }
 ```
 
-### `POST /api/matches/:matchId/chat`
-- **Auth:** `fan` or `admin` (rate-limited: 5 msgs / 10 sec / user)
-- **Request Body:** `{ "message": "What a shot!!" }`
-- **Response `201`:** Created message object (also broadcast over WebSocket as `chat_message`).
+### `POST /api/matches/:id/chat`
+- **Auth:** `fan` or `admin` (`401` if unauthenticated)
+- **Rate Limit:** Maximum **5 messages per user per 10 seconds** (`429 RATE_LIMITED`)
+- **Request Body:** `{ "text": "What a great shot!" }` (`1..300` chars)
+- **Moderation:** Checked BEFORE saving or broadcasting. Abusive/unsafe messages are rejected with **HTTP `422 MODERATION_REJECTED`** and are never stored in MongoDB or broadcast over WebSocket.
+- **Response `201`:**
+```json
+{
+  "success": true,
+  "message": {
+    "id": "6771...",
+    "matchId": "demo",
+    "userId": "6767...",
+    "username": "Rahul Sharma",
+    "role": "fan",
+    "text": "What a great shot!",
+    "moderationStatus": "approved",
+    "createdAt": "2026-12-23T19:30:00.000Z"
+  },
+  "data": { "message": { "...": "same" } }
+}
+```
+Approved messages are immediately broadcast on `/ws` as `{ "type": "chat_message", "data": <message> }`.
 
 ---
 
-## 8. AI Features (`/api/matches/:matchId/ai`)
+## 8. AI Features (`/api/matches/:id/ask`, Async Commentary)
 
-### `POST /api/matches/:matchId/ai/ask`
-- **Auth:** `fan` or `admin` (rate-limited: 10 req / min / user)
+Prompt templates and safety guardrails are documented in [`docs/AI_PROMPTS.md`](./AI_PROMPTS.md).
+
+### `POST /api/matches/:id/ask` (also `/api/matches/:id/ai/ask`)
+- **Auth:** `fan` or `admin` (rate-limited: 20 req / min / user)
 - **Request Body:**
 ```json
 {
-  "question": "How many runs does India need and what is the required run rate?"
+  "question": "Who is the top scorer?"
 }
 ```
+- **Grounding & Guardrails:**
+  - Retrieves factual match & player stats from MongoDB (`Match` + `Ball`) and computes `topScorer` server-side before calling Gemini (`gemini-flash-latest` via `@google/genai`).
+  - Only factual match data is sent to Gemini (zero user PII or secrets).
+  - Unsupported/off-topic/PII questions return `status: "refused"`.
+  - Scheduled matches or zero-run states return explicit unavailable-data messages.
+  - Falls back deterministically on Gemini failure/timeout.
 - **Response `200`:**
 ```json
 {
   "success": true,
+  "answer": "R. Sharma is currently the top scorer for IND with 48 runs off 21 balls.",
   "data": {
-    "question": "How many runs does India need and what is the required run rate?",
-    "answer": "It is still the 1st innings, so there is no target or required run rate yet. India are 42/1 after 4.3 overs at a current run rate of 9.33.",
+    "question": "Who is the top scorer?",
+    "answer": "R. Sharma is currently the top scorer for IND with 48 runs off 21 balls.",
     "grounded": true,
     "status": "ok",
-    "model": "gemini-2.0-flash",
-    "asOfSeq": 27
+    "model": "gemini-flash-latest"
   }
 }
 ```
 
-### `POST /api/admin/matches/:matchId/balls/:seq/ai-commentary`
-- **Auth:** `admin` only
-- **Purpose:** Manually generate or regenerate Gemini commentary for a specific ball.
-- **Response `200`:** Updated `aiCommentary` and `aiStatus` (also broadcast via `ai_commentary_update`).
+### Async Ball AI Commentary
+- Triggered asynchronously right after `simulator.tick()` saves a `Ball` and emits `{ "type": "ball", ... }` — never blocks live ball delivery.
+- Generates 1 concise sentence strictly from the single ball's persisted data, updates `Ball.aiCommentary` + `Ball.aiStatus`, and broadcasts `{ "type": "ai_commentary_update", "matchId", "seq", "aiCommentary", "aiStatus" }`.
+- Uses deterministic fallback commentary whenever Gemini is unconfigured, errors, or exceeds `AI_TIMEOUT_MS` (default `8000`ms).
 
 ---
 

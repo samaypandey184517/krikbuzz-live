@@ -80,6 +80,7 @@ export function createSimulatorService({
   rng = Math.random,
   registry = globalThis[globalRegistryKey],
   onBallPersisted = null,
+  onBallAiCommentary = null,
   onOverComplete = null,
   logger = console,
 } = {}) {
@@ -197,6 +198,18 @@ export function createSimulatorService({
           matchId: resolvedMatchId,
           ball: savedBall,
           match: nextState,
+        });
+      }
+
+      if (typeof onBallAiCommentary === 'function') {
+        Promise.resolve(
+          onBallAiCommentary({
+            matchId: resolvedMatchId,
+            ball: savedBall,
+            match: nextState,
+          })
+        ).catch((error) => {
+          logger.error?.('[Simulator] Async AI commentary failed:', error?.message || error);
         });
       }
 

@@ -17,7 +17,8 @@ const env = {
   adminEmail: process.env.ADMIN_EMAIL || '',
   adminPassword: process.env.ADMIN_PASSWORD || '',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-flash-latest',
+  aiTimeoutMs: Math.max(1000, Number(process.env.AI_TIMEOUT_MS) || 8000),
 };
 
 export function validateEnv({

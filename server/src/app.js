@@ -6,13 +6,20 @@ import User from './models/User.js';
 import Match from './models/Match.js';
 import Ball from './models/Ball.js';
 import Prediction from './models/Prediction.js';
+import Chat from './models/Chat.js';
+import AiInteraction from './models/AiInteraction.js';
+import createGeminiClient from './config/gemini.js';
 import createAuthService from './services/authService.js';
 import createMatchService from './services/matchService.js';
 import createPredictionService from './services/predictionService.js';
 import createLeaderboardService from './services/leaderboardService.js';
+import createAiService from './services/aiService.js';
+import createChatService from './services/chatService.js';
 import createAuthController from './controllers/authController.js';
 import createMatchController from './controllers/matchController.js';
 import createPredictionController from './controllers/predictionController.js';
+import createChatController from './controllers/chatController.js';
+import createAiController from './controllers/aiController.js';
 import createAuthMiddleware from './middleware/auth.js';
 import createAuthRoutes from './routes/authRoutes.js';
 import createMatchRoutes from './routes/matchRoutes.js';
@@ -24,9 +31,15 @@ export function createApp({
   matchModel = Match,
   ballModel = Ball,
   predictionModel = Prediction,
+  chatModel = Chat,
+  aiInteractionModel = AiInteraction,
+  geminiClient = createGeminiClient(),
+  onChatApproved = null,
   getJwtSecret = () => env.jwtSecret,
   getJwtExpiresIn = () => env.jwtExpiresIn,
   disableRateLimit = false,
+  disableChatRateLimit = false,
+  disableAiRateLimit = false,
 } = {}) {
   const app = express();
 
@@ -55,6 +68,18 @@ export function createApp({
     matchModel,
     userModel,
   });
+  const aiService = createAiService({
+    geminiClient,
+    matchModel,
+    ballModel,
+    aiInteractionModel,
+  });
+  const chatService = createChatService({
+    chatModel,
+    matchModel,
+    aiService,
+    onMessageApproved: onChatApproved,
+  });
 
   const authController = createAuthController(authService);
   const matchController = createMatchController(matchService);
@@ -62,6 +87,8 @@ export function createApp({
     predictionService,
     leaderboardService,
   });
+  const chatController = createChatController(chatService);
+  const aiController = createAiController(aiService);
   const { verifyToken, requireAdmin } = createAuthMiddleware({
     userModel,
     getJwtSecret,
@@ -76,7 +103,11 @@ export function createApp({
   const matchRouter = createMatchRoutes({
     matchController,
     predictionController,
+    chatController,
+    aiController,
     verifyToken,
+    disableChatRateLimit,
+    disableAiRateLimit,
   });
   const apiRouter = createApiRouter({ authRouter, matchRouter });
 

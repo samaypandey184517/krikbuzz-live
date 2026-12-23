@@ -1,20 +1,45 @@
 import http from 'node:http';
 import env, { validateEnv } from './config/env.js';
 import { connectDatabase, disconnectDatabase } from './config/db.js';
+import createGeminiClient from './config/gemini.js';
 import createApp from './app.js';
 import createSimulatorService from './services/simulatorService.js';
 import createPredictionService from './services/predictionService.js';
 import createLeaderboardService from './services/leaderboardService.js';
+import createAiService from './services/aiService.js';
 import attachWebSocketServer from './ws/wsServer.js';
 
-const app = createApp();
+let broadcastChatApproved = null;
+const app = createApp({
+  onChatApproved: (payload) => broadcastChatApproved?.(payload),
+});
 const server = http.createServer(app);
 const wsServer = attachWebSocketServer({ server });
+broadcastChatApproved = ({ matchId, message }) => {
+  wsServer.broadcastMatchEvent(matchId, {
+    type: 'chat_message',
+    data: message,
+  });
+};
+
 const predictionService = createPredictionService();
 const leaderboardService = createLeaderboardService();
+const aiService = createAiService({
+  geminiClient: createGeminiClient(),
+});
 
 const simulator = createSimulatorService({
   onBallPersisted: (payload) => wsServer.broadcastBall(payload),
+  onBallAiCommentary: ({ matchId, ball }) =>
+    aiService.processBallCommentary({
+      matchId,
+      ball,
+      onUpdate: (update) =>
+        wsServer.broadcastMatchEvent(update.matchId, {
+          type: 'ai_commentary_update',
+          ...update,
+        }),
+    }),
   onOverComplete: async ({ matchId, matchCycle, innings, over, runs }) => {
     const settlement = await predictionService.settleOverPredictions({
       matchId,

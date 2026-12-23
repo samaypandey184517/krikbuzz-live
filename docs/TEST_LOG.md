@@ -174,3 +174,16 @@ Records all executed verification checks, commands, and actual results per devel
 | Backend full test suite | `Set-Location server; npm test` | **PASS** | `32/32` subtests across `25` top-level tests passed in `2.95s`:<br>- `predictions.test.js` (`3/3` suites): bucket scoring (`10` exact, `3` adjacent, `0` non-adjacent), auth required (`401`), bucket validation (`400`), valid prediction (`201`), duplicate prevention (`409 DUPLICATE_PREDICTION`), concurrent duplicate race safety (`[201, 409]`), immediate lock on over start (`409 OVER_LOCKED` even after a wide), atomic idempotent settlement (concurrent double-settle returns `0` settled), and `GET /api/matches/demo/leaderboard` ranking (`rank`, `name`, `totalPoints`, `correctPredictions`).<br>- Earlier `auth.test.js`, `models.test.js`, `scoring.test.js`, `simulator.test.js`, `ws.test.js`, `matches.test.js`, `health.test.js` all passed with zero regression. |
 | Frontend tests & build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `10/10` unit tests passed; `vite build` transformed `140 modules` in `3.48s` (0 errors; frontend untouched in Phase 6). |
 | Secret scan & `git status` | `git status` + `git diff` + pattern scan | **PASS** | Zero secrets; no `.env` or `node_modules/` staged. |
+
+---
+
+## Phase 7 — Real-Time Fan Chat & Grounded Gemini AI (`feat(chat): implement fan chat and grounded Gemini AI features`)
+
+**Date:** 2026-12-24  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Backend full test suite | `Set-Location server; npm test` | **PASS** | `37/37` subtests across `30` top-level tests passed in `4.64s` (`BypassSandbox` for loopback HTTP/WS):<br>- `chatAndAi.test.js` (`5/5` tests): Chat JWT auth (`401`) & text validation (`400`), persistence & WS `chat_message` broadcast (`201`), per-user rate limit (`5` msgs / `10s`, 6th blocked with `429 RATE_LIMITED`), AI & local moderation rejecting abusive/spam messages with `422 MODERATION_REJECTED` (never saved or broadcast), non-blocking async ball AI commentary (`tick()` < `150ms` even with `200ms` Gemini delay) + deterministic fallback on AI error & timeout (`AI_TIMEOUT`), and Ask the Match computing `topScorer` from MongoDB data without PII leakage, refusing off-topic/PII queries (`status: "refused"`), and handling scheduled/unavailable matches cleanly.<br>- All earlier suites (`auth.test.js`, `models.test.js`, `scoring.test.js`, `simulator.test.js`, `ws.test.js` [latency `avg=0.88ms, max=1.41ms`], `predictions.test.js`, `matches.test.js`, `health.test.js`) passed with zero regression. |
+| Frontend tests & build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `10/10` unit tests passed (`1.60s`); `vite build` transformed `140 modules` cleanly in `4.41s` (`dist/assets/index-ldjPotnU.js` `360.02 kB`, `dist/assets/index-CZ6xJ5s2.css` `33.12 kB`, 0 errors; frontend untouched in Phase 7). |
+| Secret scan & `git status` | `git status` + `git diff` + `git grep` | **PASS** | Zero secrets (`@google/genai` server-side only); no `.env`, `node_modules/`, or `dist/` staged. |

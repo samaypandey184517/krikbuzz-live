@@ -250,6 +250,90 @@ export function createInMemoryBallModel(seedBalls = []) {
 
       return makeChain(matching);
     },
+
+    async findOneAndUpdate(filter = {}, update = {}) {
+      const found = balls.find((b) => {
+        if (filter.matchId !== undefined && b.matchId !== filter.matchId) return false;
+        if (filter.seq !== undefined && b.seq !== filter.seq) return false;
+        return true;
+      });
+      if (!found) return null;
+      if (update.$set) {
+        Object.assign(found, structuredClone(update.$set));
+      }
+      return { ...found };
+    },
+  };
+}
+
+export function createInMemoryChatModel() {
+  const messages = [];
+
+  return {
+    _items: messages,
+
+    async create(payload) {
+      const id = createObjectId();
+      const doc = {
+        _id: id,
+        id,
+        matchId: payload.matchId,
+        userId: payload.userId,
+        username: payload.username,
+        role: payload.role === 'admin' ? 'admin' : 'fan',
+        message: payload.message,
+        text: payload.message,
+        moderationStatus: payload.moderationStatus || 'approved',
+        isDeleted: Boolean(payload.isDeleted),
+        createdAt: payload.createdAt || new Date(Date.now() + messages.length),
+      };
+      messages.push(doc);
+      return { ...doc };
+    },
+
+    find(filter = {}) {
+      const filtered = messages.filter((m) => {
+        if (filter.matchId !== undefined && m.matchId !== filter.matchId) return false;
+        if (filter.isDeleted !== undefined && m.isDeleted !== filter.isDeleted) return false;
+        return true;
+      });
+
+      const makeChain = (items) => ({
+        sort(spec = {}) {
+          const dir = spec.createdAt === -1 ? -1 : 1;
+          const sorted = [...items].sort((a, b) => (a.createdAt - b.createdAt) * dir);
+          return makeChain(sorted);
+        },
+        limit(n) {
+          return Promise.resolve(items.slice(0, n).map((m) => ({ ...m })));
+        },
+        then(resolve, reject) {
+          return Promise.resolve(items.map((m) => ({ ...m }))).then(resolve, reject);
+        },
+      });
+
+      return makeChain(filtered);
+    },
+  };
+}
+
+export function createInMemoryAiInteractionModel() {
+  const interactions = [];
+
+  return {
+    _items: interactions,
+
+    async create(payload) {
+      const id = createObjectId();
+      const doc = {
+        _id: id,
+        id,
+        ...structuredClone(payload),
+        createdAt: new Date(),
+      };
+      interactions.push(doc);
+      return { ...doc };
+    },
   };
 }
 
@@ -363,6 +447,12 @@ export async function startIsolatedServer({
   matchModel = createInMemoryMatchModel(),
   ballModel = createInMemoryBallModel(),
   predictionModel = createInMemoryPredictionModel(),
+  chatModel = createInMemoryChatModel(),
+  aiInteractionModel = createInMemoryAiInteractionModel(),
+  geminiClient = null,
+  onChatApproved = null,
+  disableChatRateLimit = false,
+  disableAiRateLimit = false,
   jwtSecret = TEST_JWT_SECRET,
 } = {}) {
   const app = createApp({
@@ -370,9 +460,15 @@ export async function startIsolatedServer({
     matchModel,
     ballModel,
     predictionModel,
+    chatModel,
+    aiInteractionModel,
+    ...(geminiClient ? { geminiClient } : {}),
+    onChatApproved,
     getJwtSecret: () => jwtSecret,
     getJwtExpiresIn: () => '1h',
     disableRateLimit: true,
+    disableChatRateLimit,
+    disableAiRateLimit,
   });
 
   const server = http.createServer(app);
@@ -386,6 +482,8 @@ export async function startIsolatedServer({
     matchModel,
     ballModel,
     predictionModel,
+    chatModel,
+    aiInteractionModel,
     close: () => new Promise((resolve) => server.close(resolve)),
   };
 }

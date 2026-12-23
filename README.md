@@ -2,15 +2,15 @@
 
 A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
 
-> **Current Phase:** Phase 6 Complete — Over Prediction Engine (`POST /api/matches/:id/predictions`, buckets `0-5` / `6-10` / `11+`, server-side over locking, unique DB constraints, idempotent atomic over-completion scoring `10 / 3 / 0`, and `GET /api/matches/:id/leaderboard`). Phase 7 (Real-Time Fan Chat) is next.
+> **Current Phase:** Phase 7 Complete — Real-Time Fan Chat (`POST /api/matches/:id/chat`, 5 msgs / 10s rate limit, AI moderation rejecting abusive messages with HTTP `422`, WebSocket broadcast), Async AI Ball Commentary (`@google/genai` + fallback on failure/timeout), and Grounded Ask the Match (`POST /api/matches/:id/ask`). See [AI Prompts & Guardrails](docs/AI_PROMPTS.md).
 
 ---
 
 ## Tech Stack
 
 - **Frontend (`client/`):** React 18, Vite, JavaScript, Tailwind CSS, React Router, Axios
-- **Backend (`server/`):** Node.js (ES modules), Express, MongoDB, Mongoose, `ws` WebSocket, JWT (`jsonwebtoken`), `bcrypt`, Helmet, CORS, dotenv
-- **AI (Upcoming Phase):** Google Gemini API (server-side only, strictly grounded on MongoDB match state)
+- **Backend (`server/`):** Node.js (ES modules), Express, MongoDB, Mongoose, `ws` WebSocket, JWT (`jsonwebtoken`), `bcrypt`, Helmet, CORS, dotenv, `@google/genai` (`gemini-flash-latest`)
+- **AI (Phase 7):** Official Google Gemini JavaScript SDK (`@google/genai`), server-side only, timeout-guarded, strictly grounded on MongoDB match state with deterministic fallbacks
 
 ---
 

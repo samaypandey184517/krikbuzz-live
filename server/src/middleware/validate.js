@@ -118,3 +118,51 @@ export function validatePredictionBody(req, _res, next) {
   req.validatedBody = { innings, over, bucket };
   return next();
 }
+
+const CONTROL_CHAR_REGEX = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+export function validateChatBody(req, _res, next) {
+  const raw = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawText = typeof raw.text === 'string' ? raw.text : '';
+  const text = rawText.trim();
+
+  if (!text) {
+    return next(new AppError('Chat message text is required.', 400, 'VALIDATION_ERROR'));
+  }
+  if (text.length > 300) {
+    return next(
+      new AppError('Chat message text must be 300 characters or fewer.', 400, 'VALIDATION_ERROR')
+    );
+  }
+  if (CONTROL_CHAR_REGEX.test(text)) {
+    return next(
+      new AppError('Chat message contains invalid control characters.', 400, 'VALIDATION_ERROR')
+    );
+  }
+
+  req.validatedBody = { text };
+  return next();
+}
+
+export function validateAskBody(req, _res, next) {
+  const raw = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawQuestion = typeof raw.question === 'string' ? raw.question : '';
+  const question = rawQuestion.trim();
+
+  if (!question) {
+    return next(new AppError('Question is required.', 400, 'VALIDATION_ERROR'));
+  }
+  if (question.length > 300) {
+    return next(
+      new AppError('Question must be 300 characters or fewer.', 400, 'VALIDATION_ERROR')
+    );
+  }
+  if (CONTROL_CHAR_REGEX.test(question)) {
+    return next(
+      new AppError('Question contains invalid control characters.', 400, 'VALIDATION_ERROR')
+    );
+  }
+
+  req.validatedBody = { question };
+  return next();
+}
