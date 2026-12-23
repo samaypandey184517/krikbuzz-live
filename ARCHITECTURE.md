@@ -392,72 +392,55 @@ krikbuzz-live/
 
 ---
 
-## 5. WebSocket Replay Architecture (Step-by-Step)
+## 5. WebSocket Replay Architecture (Implemented Protocol)
 
-This is the signature engineering feature of Krikbuzz Live:
-
-1. **Sequence Numbering:** Every ball saved to MongoDB gets `seq = match.latestSeq + 1` inside a **single per-match mutex/queue** so concurrent simulator ticks and manual admin events never collide.
-2. **Normal Live Broadcast:**
-   - Client joins match room: `{ "type": "subscribe", "matchId": "<id>", "lastSeq": 12 }`.
-   - Server stores `client.matchId = matchId`, responds with `subscribed` (including `latestSeq` and current `scoreboard`).
-   - Whenever ball `13` arrives, server broadcasts `{ "type": "ball_event", "data": { seq: 13, ... } }` to all clients subscribed to that `matchId`.
-3. **Network Drop & Reconnect:**
-   - Client detects `onclose` or missed heartbeat.
-   - UI switches badge to `Reconnecting...` and retries using exponential backoff with jitter (`1s`, `2s`, `4s`, `8s`, capped at `15s`).
-4. **Missed-Ball Replay (`lastSeq` Catch-up):**
-   - Suppose client froze at `lastSeq = 12` while balls `13, 14, 15` happened.
-   - On reconnect, client sends `{ "type": "sync", "matchId": "<id>", "lastSeq": 12 }`.
-   - Server checks `gap = latestSeq - lastSeq`:
-     - If `gap === 0`: sends `{ "type": "replay_complete", "latestSeq": 12, "scoreboard": ... }`.
-     - If `0 < gap <= 200`: queries `BallEvent.find({ matchId, seq: { $gt: lastSeq } }).sort({ seq: 1 })`, sends `replay_batch` (chunks of up to 50 balls) followed by `replay_complete`.
-     - If `gap > 200` (client offline too long): sends `resync_required` with full fresh snapshot + latest 20 balls.
-5. **Client Buffering & Deduplication:**
-   - During `Syncing`, any brand-new live `ball_event` that arrives while replay is in flight is held in a temporary buffer.
-   - Once `replay_complete` arrives, client merges replay balls + buffered balls, deduplicates by `seq`, sorts ascending, updates `lastSeq`, and resumes normal live rendering.
-   - **Result:** Zero missed balls, zero duplicate balls, zero out-of-order flicker!
+1. **Sequence Numbering (`seq`):** Every ball persisted to MongoDB (`Ball` collection) receives `seq = match.latestSeq + 1` inside a per-match promise queue in `simulatorService.js` so auto-ticks and `POST /api/matches/:id/simulate` never collide.
+2. **Connect & Immediate Buffer Registration:**
+   - Client connects to `/ws?matchId=<matchId>&since=<lastSeq>`.
+   - `wsServer.js` immediately attaches the socket to the `matchId` room in `replaying` mode so any live ball arriving while MongoDB replay runs is queued in a per-client buffer instead of dropped.
+3. **MongoDB Missed-Ball Replay:**
+   - Server queries MongoDB `Ball.find({ matchId, seq: { $gt: since } }).sort({ seq: 1 })` (authoritative) and delivers each missed ball (`{ type: "ball", seq, matchId, isReplay: true, ball, scoreboard, ... }`) while tracking `client.lastDeliveredSeq`.
+4. **Zero-Race Drain & Live Transition:**
+   - Server synchronously sorts `client.buffer` by `seq`, delivers any event with `seq > client.lastDeliveredSeq`, flips `client.mode = 'live'`, and sends `replay_complete`.
+5. **Client Auto-Reconnect & Heartbeat:**
+   - `wsClient.js` reconnects on drop using exponential backoff + jitter (`1s → 2s → 4s → 8s → max 15s`) passing `since=<lastSeq>` and deduplicating incoming `seq <= lastSeq`.
+   - Server sends native WebSocket `ping` heartbeats every `30s` and terminates unresponsive stale sockets cleanly.
 
 ---
 
 ## 6. Grounded Gemini AI Integration
 
 - **Key Safety:** `GEMINI_API_KEY` lives **only** in server `.env`. React never calls Gemini directly.
-- **Model Configuration:** Controlled by `GEMINI_MODEL` env variable (default e.g. `gemini-2.0-flash`) so upgrading models never requires code changes.
-- **Grounding Context Builder (`buildMatchContext(matchId)`):**
+- **Model Configuration:** Controlled by `GEMINI_MODEL` env variable (default `gemini-flash-latest` via official `@google/genai` SDK) so updating models never requires code changes.
+- **Grounding Context Builder (`buildMatchFacts(matchDoc, recentBalls)`):**
   Queries MongoDB for authoritative, compact facts:
-  - Teams, format, status, venue, toss, current innings, target
+  - Teams, format, status, venue, current innings, target, result
   - Current score (`runs/wickets`), overs, CRR, RRR
-  - Striker, non-striker, current bowler stats
-  - Last 12 balls (`displayOver`, batter, bowler, runs, extras, wicket)
-  - Top 3 batters & bowlers from both innings
-- **System Prompt Guardrails:**
-  - *"You are Krikbuzz Live's factual cricket assistant. Answer strictly using the JSON match context provided below. Do not invent player stats, records, injuries, or future outcomes. If the context does not contain the answer, say so clearly."*
-- **Reliability:**
-  - 8-second AbortController timeout on Gemini calls.
-  - Non-blocking background execution for AI commentary (ball broadcasts immediately with fast deterministic commentary from `commentaryFallback.js`).
-  - Rate limit on Ask the Match endpoint (10 req/min/user) to control API cost and prevent abuse.
-  - Clear `isAiFallback` / `aiStatus` field so UI stays honest when fallback text is used.
+  - Striker, non-striker, current bowler stats, `topScorer`, `topBowler`
+  - Last 10 balls (`displayOver`, batter, bowler, runs, extrasType, wicket)
+- **System Prompt Guardrails:** Documented in [`docs/AI_PROMPTS.md`](./docs/AI_PROMPTS.md) (`MODERATION_SYSTEM_PROMPT`, `COMMENTARY_SYSTEM_PROMPT`, `ASK_MATCH_SYSTEM_PROMPT`).
+- **Reliability & Usage Audit (`AiInteraction`):**
+  - 8-second (`AI_TIMEOUT_MS`) `AbortController` timeout on Gemini calls.
+  - Non-blocking asynchronous AI commentary (`simulator.tick()` broadcasts live ball immediately; Gemini updates `Ball.aiCommentary` + emits `ai_commentary_update`, falling back to deterministic cricket commentary on failure/timeout).
+  - Ask the Match rate-limited (`20 req/min/user`), input-validated (`<= 300` chars), refuses off-topic/PII queries (`status: "refused"`), and logs every AI interaction (`kind`, `model`, `grounded`, `status`, `latencyMs`) in MongoDB `AiInteraction` with zero secrets stored.
 
 ---
 
-## 7. Implementation Phases (Sequential & Verifiable)
+## 7. Implementation Status & Phases
 
 Aligned with `PROJECT_WORKFLOW.md`:
 
-| Phase | Scope | Commit Message Convention |
+| Phase | Scope | Status |
 | --- | --- | --- |
-| **0 (Done)** | `PROJECT_WORKFLOW.md` & `.gitignore` | `docs: add project workflow rules and .gitignore` |
-| **0.5 (Current)** | `PROJECT_SPEC.md`, `ARCHITECTURE.md`, `docs/API_CONTRACT.md` | `docs: add project spec, architecture, and API contract` |
-| **1** | Monorepo scaffold (`client/`, `server/`, `.env.example`, Tailwind, Express health route, Mongo config) | `chore: initialize project architecture` |
-| **2** | Frontend responsive match dashboard UI (with clean placeholder/mock data) | `feat(frontend): add responsive match dashboard` |
-| **3** | Auth & RBAC (`User` model, bcrypt, JWT, `/api/auth/*`, seed admin script, tests) | `feat(auth): implement JWT authentication` |
-| **4** | Match Engine & Cricket Simulator (`Match`, `BallEvent`, cricket math, admin controls, tests) | `feat(match): add cricket simulator` |
-| **5** | WebSocket Server & Missed-Ball Replay (`/ws`, rooms, heartbeat, `lastSeq` sync, replay tests) | `feat(realtime): implement websocket replay` |
-| **6** | Prediction Engine & Live Leaderboard (`Prediction` model, locking, scoring, aggregation, tests) | `feat(predictions): implement prediction engine` |
-| **7** | Real-Time Fan Chat (`ChatMessage`, rate limit, WS broadcast, admin moderation, tests) | `feat(chat): implement realtime fan chat` |
-| **8** | Grounded Gemini AI (`aiService`, fallback commentary, Ask the Match, tests with mocked Gemini) | `feat(ai): add grounded AI features` |
-| **9** | Connect Frontend to Real REST + WebSocket Backend (replace mocks, replay UI, auth flows) | `feat(frontend): connect backend services` |
-| **10** | Full QA Pass (unit, integration, replay/reconnect, security checks, `docs/TEST_LOG.md`) | `test: verify application functionality` |
-| **11** | Final Documentation & Deployment Guides (`README.md`, env guide, production build checks) | `docs: finalize deployment documentation` |
+| **1–2** | Monorepo scaffold, Tailwind theme & complete React UI (`client/`) | Complete |
+| **3** | JWT Auth, bcrypt & RBAC (`fan` / `admin` + `seedAdmin.js`) | Complete |
+| **4** | Always-running cricket simulator (`Match`, `Ball`, scoring engine) | Complete |
+| **5** | WebSocket server (`ws`) & zero-race missed-ball replay (`/ws?matchId=...&since=<seq>`) | Complete |
+| **6** | Over prediction engine (`0-5`/`6-10`/`11+`), over locking & live leaderboard | Complete |
+| **7** | Real-time Fan Chat (5 msgs/10s limit, `422` AI moderation) & grounded Gemini AI | Complete |
+| **8** | Full-stack Frontend–Backend integration (mock data removed) | Complete |
+| **9** | QA audit (`40/40` backend + 50-client WS load test + live MongoDB probe) | Complete |
+| **10** | Production deployment readiness (Vercel, Render/Railway, MongoDB Atlas docs & hardening) | Complete |
 
 ---
 

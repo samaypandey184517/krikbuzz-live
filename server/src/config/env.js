@@ -5,10 +5,28 @@ dotenv.config();
 const PLACEHOLDER_PREFIX = 'replace-with-';
 export const MIN_JWT_SECRET_LENGTH = 32;
 
+export function getAllowedOrigins(rawUrl) {
+  const value =
+    rawUrl ||
+    process.env.FRONTEND_URL ||
+    process.env.CLIENT_URL ||
+    process.env.CLIENT_ORIGIN ||
+    'http://localhost:5173';
+
+  return String(value)
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
+
 const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   port: Number(process.env.PORT) || 5000,
-  clientUrl: process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+  clientUrl:
+    process.env.FRONTEND_URL ||
+    process.env.CLIENT_URL ||
+    process.env.CLIENT_ORIGIN ||
+    'http://localhost:5173',
   simulatorIntervalMs: Math.max(500, Number(process.env.SIMULATOR_INTERVAL_MS) || 3000),
   mongodbUri: process.env.MONGODB_URI || '',
   jwtSecret: process.env.JWT_SECRET || '',

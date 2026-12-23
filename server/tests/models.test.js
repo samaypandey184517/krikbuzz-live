@@ -6,7 +6,7 @@ import Match from '../src/models/Match.js';
 import Ball from '../src/models/Ball.js';
 import Prediction from '../src/models/Prediction.js';
 import Chat from '../src/models/Chat.js';
-import { validateEnv } from '../src/config/env.js';
+import { getAllowedOrigins, validateEnv } from '../src/config/env.js';
 
 test('User model enforces required fields, valid email, and hides passwordHash in JSON', () => {
   const invalid = new User({ name: 'A', email: 'bad-email' });
@@ -160,5 +160,10 @@ test('validateEnv rejects missing, placeholder, or weak secrets and accepts vali
       },
     }),
     true
+  );
+
+  assert.deepEqual(
+    getAllowedOrigins('https://krikbuzz-live.vercel.app/, http://localhost:5173/'),
+    ['https://krikbuzz-live.vercel.app', 'http://localhost:5173']
   );
 });

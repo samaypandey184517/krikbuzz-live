@@ -7,6 +7,8 @@ import {
   mapInningsScorecard,
 } from '../src/utils/matchAdapter.js';
 import createMatchWsClient from '../src/services/wsClient.js';
+import { resolveApiBaseUrl } from '../src/services/api.js';
+import { buildWsUrl } from '../src/utils/wsReplayHelper.js';
 
 test('adaptMatchSummaryForUi maps backend summary cleanly without calculating scores in UI', () => {
   const adapted = adaptMatchSummaryForUi({
@@ -153,4 +155,19 @@ test('wsClient routes chat_message, prediction_settled, and ai_commentary_update
   assert.equal(received.settled.over, 1);
   assert.equal(received.ai.aiCommentary, 'Cracking four!');
   client.disconnect();
+});
+
+test('resolveApiBaseUrl and buildWsUrl normalize production origins cleanly', () => {
+  assert.equal(resolveApiBaseUrl('/api'), '/api');
+  assert.equal(resolveApiBaseUrl('https://krikbuzz-api.onrender.com/'), 'https://krikbuzz-api.onrender.com/api');
+  assert.equal(resolveApiBaseUrl('https://krikbuzz-api.onrender.com/api/'), 'https://krikbuzz-api.onrender.com/api');
+
+  assert.equal(
+    buildWsUrl({ matchId: 'demo', since: 12, baseUrl: 'wss://krikbuzz-api.onrender.com' }),
+    'wss://krikbuzz-api.onrender.com/ws?matchId=demo&since=12'
+  );
+  assert.equal(
+    buildWsUrl({ matchId: 'demo', since: 12, baseUrl: 'wss://krikbuzz-api.onrender.com/ws' }),
+    'wss://krikbuzz-api.onrender.com/ws?matchId=demo&since=12'
+  );
 });

@@ -216,3 +216,17 @@ Records all executed verification checks, commands, and actual results per devel
 | Frontend unit tests & production build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `14/14` unit tests passed (`1453.75ms`); `vite build` transformed `133 modules` cleanly in `3.43s` (`dist/assets/index-B3KTCynE.js` `347.63 kB`, `dist/assets/index-3pYlT5v_.css` `33.43 kB`, 0 errors). |
 | Frontend responsive & accessibility audit | PowerShell static check across `client/src/**/*.jsx` | **PASS** | Verified Tailwind `sm:/md:/lg:` breakpoints, `overflow-x-auto`/`min-w-0`/`truncate` table/card overflow guards, `aria-*`/`role=*` labels, loading/error/retry UI states, and offline status bar. |
 | Secret scan & `git status` | `git grep` + `git status` | **PASS** | Zero secrets; no `.env`, `node_modules/`, or `dist/` staged. |
+
+---
+
+## Phase 10 — Production Deployment Preparation (`docs: finalize deployment documentation`)
+
+**Date:** 2026-12-24  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`, Local MongoDB `8.2.5`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Backend full test suite | `Set-Location server; npm test` | **PASS** | `40/40` subtests across `33` top-level suites passed in `4.94s` (`BypassSandbox`), including `getAllowedOrigins` / `FRONTEND_URL` CORS allowlist unit checks (`models.test.js`) and `wsLoad50.test.js` (`50/50` clients, `1000/1000` msgs, `0` missing/duplicates, `avg=15.29ms`, `p95=39.12ms`, `max=58.74ms`). |
+| Frontend unit tests & build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `15/15` unit tests passed (`1482.25ms`), including production `resolveApiBaseUrl` & `buildWsUrl` origin normalization; `vite build` transformed `133 modules` cleanly in `2.96s` (`dist/assets/index-l44fh7qP.js` `347.95 kB`). |
+| Database index sync verification | `connectDatabase` + `ensureDatabaseIndexes()` on `krikbuzz_live_qa_verify` | **PASS** | Connected to MongoDB (`poolSize` configured) and verified schema indexes across all `6` Mongoose models (`User`, `Match`, `Ball`, `Prediction`, `Chat`, `AiInteraction`); temp DB dropped cleanly. |
+| Cloud deployment status | Vercel / Render / Railway / MongoDB Atlas | **PENDING CLOUD PROVISIONING** | Configuration manifests (`client/vercel.json`, `render.yaml`, `server/railway.json`, placeholder `.env.example` templates) and docs are ready; live cloud URLs & 10-step post-deployment browser checks must run after provisioning external accounts. |

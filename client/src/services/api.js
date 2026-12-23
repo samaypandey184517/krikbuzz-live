@@ -58,8 +58,32 @@ export function extractApiErrorMessage(
   return error.message || fallback;
 }
 
+export function resolveApiBaseUrl(rawUrl) {
+  const cleaned = String(rawUrl || '/api')
+    .trim()
+    .replace(/\/+$/, '');
+  if (!cleaned) return '/api';
+  if (cleaned.startsWith('http://') || cleaned.startsWith('https://')) {
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.pathname === '/' || parsed.pathname === '') {
+        parsed.pathname = '/api';
+        return parsed.toString().replace(/\/+$/, '');
+      }
+    } catch {
+      return cleaned;
+    }
+  }
+  return cleaned;
+}
+
+const envApiBaseUrl =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_API_BASE_URL
+    : '';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  baseURL: resolveApiBaseUrl(envApiBaseUrl),
   timeout: 12000,
   headers: {
     'Content-Type': 'application/json',

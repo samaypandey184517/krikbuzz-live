@@ -49,6 +49,10 @@ export function errorHandler(err, _req, res, _next) {
         : 'Invalid authentication token.';
   }
 
+  if (env.nodeEnv === 'production' && statusCode >= 500) {
+    message = 'An unexpected internal server error occurred.';
+  }
+
   const response = {
     success: false,
     error: {

@@ -34,6 +34,9 @@ export function buildWsUrl({ matchId, since = 0, baseUrl } = {}) {
   }
 
   const url = new URL(resolvedBase);
+  if (url.pathname === '/' || url.pathname === '') {
+    url.pathname = '/ws';
+  }
   url.searchParams.set('matchId', String(matchId));
   url.searchParams.set('since', String(Math.max(0, Number(since) || 0)));
   return url.toString();

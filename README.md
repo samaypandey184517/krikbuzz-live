@@ -1,16 +1,16 @@
 # Krikbuzz Live
 
-A real-time cricket match centre built as two independent applications (**React + Vite** frontend and **Node.js + Express + MongoDB + WebSocket** backend).
+A full-stack, real-time cricket match centre built with **React + Vite + Tailwind CSS** (`client/`) and **Node.js + Express + MongoDB + `ws` + Google Gemini AI** (`server/`).
 
-> **Current Phase:** Phase 8 Complete — Full-Stack Frontend-Backend Integration (Real JWT auth & persistence, live WebSocket scoreboard/replay/AI commentary, over prediction engine, live leaderboard, moderated fan chat, and grounded Ask the Match AI; production mock data removed).
+> **Status:** Complete full-stack implementation verified locally (unit, API contract, 50-client WebSocket load/replay, production build, and live MongoDB probe). Deployment manifests are configured for **Vercel** (frontend), **Render / Railway** (persistent backend), and **MongoDB Atlas**; live cloud verification is performed after provisioning production services.
 
 ---
 
 ## Tech Stack
 
-- **Frontend (`client/`):** React 18, Vite, JavaScript, Tailwind CSS, React Router, Axios
-- **Backend (`server/`):** Node.js (ES modules), Express, MongoDB, Mongoose, `ws` WebSocket, JWT (`jsonwebtoken`), `bcrypt`, Helmet, CORS, dotenv, `@google/genai` (`gemini-flash-latest`)
-- **AI (Phase 7):** Official Google Gemini JavaScript SDK (`@google/genai`), server-side only, timeout-guarded, strictly grounded on MongoDB match state with deterministic fallbacks
+- **Frontend (`client/`):** React 18, Vite 6, JavaScript, Tailwind CSS, React Router v6, Axios, native WebSocket (`wsClient`)
+- **Backend (`server/`):** Node.js (>=20, ES modules), Express, MongoDB Atlas, Mongoose 8, `ws` WebSocket, JWT (`jsonwebtoken`), `bcrypt`, Helmet, CORS, dotenv
+- **AI Integration (`server/` only):** Official `@google/genai` SDK (`gemini-flash-latest` default) with `AbortController` timeout and deterministic fallback commentary/stats
 
 ---
 
@@ -18,100 +18,167 @@ A real-time cricket match centre built as two independent applications (**React 
 
 ```text
 krikbuzz-live/
-├── client/                  # Independent React + Vite frontend
+├── client/                         # React + Vite frontend (Vercel)
 │   ├── src/
-│   │   ├── components/      # layout, match, predictions, chat, ai, admin, ui
-│   │   ├── context/         # Auth, Socket & Match contexts (upcoming)
-│   │   ├── hooks/           # Custom React hooks (upcoming)
-│   │   ├── pages/           # HomePage, NotFoundPage (+ upcoming pages)
-│   │   ├── services/        # api.js (Axios instance)
-│   │   └── utils/           # Helpers (upcoming)
+│   │   ├── components/             # ai, auth, chat, layout, match, predictions, ui
+│   │   ├── context/                # AuthContext.jsx (JWT persistence + /auth/me)
+│   │   ├── hooks/                  # useMatchWebSocket.js
+│   │   ├── pages/                  # HomePage, MatchCentrePage, LeaderboardPage, CommunityPage, LoginPage, SignupPage, ProfilePage, AdminDashboardPage
+│   │   ├── services/               # api.js (Axios + Bearer JWT), wsClient.js
+│   │   └── utils/                  # authValidators.js, matchAdapter.js, wsReplayHelper.js
+│   ├── tests/                      # Frontend unit tests (node --test)
+│   ├── vercel.json                 # Vercel SPA rewrite + asset cache headers
 │   ├── .env.example
-│   ├── package.json
-│   ├── tailwind.config.js
-│   └── vite.config.js
-├── server/                  # Independent Node.js + Express backend
+│   └── package.json
+├── server/                         # Persistent Node.js + Express + ws backend (Render / Railway)
 │   ├── src/
-│   │   ├── config/          # env.js, db.js
-│   │   ├── controllers/     # HTTP handlers (upcoming)
-│   │   ├── middleware/      # errorHandler.js (+ auth/validation upcoming)
-│   │   ├── models/          # Mongoose schemas (upcoming)
-│   │   ├── routes/          # index.js, healthRoutes.js
-│   │   ├── scripts/         # seedAdmin.js (upcoming)
-│   │   ├── services/        # Business logic (upcoming)
-│   │   ├── utils/           # Helpers (upcoming)
-│   │   ├── ws/              # WebSocket rooms & replay (upcoming)
-│   │   ├── app.js           # Express app factory (for testing)
-│   │   └── server.js        # HTTP server entrypoint
-│   ├── tests/               # Automated backend tests (node --test)
+│   │   ├── config/                 # env.js, db.js (Mongo pool + index sync), gemini.js
+│   │   ├── controllers/            # authController, matchController, predictionController, chatController, aiController
+│   │   ├── middleware/             # auth.js, errorHandler.js, rateLimit.js, validate.js
+│   │   ├── models/                 # User, Match, Ball, Prediction, Chat, AiInteraction
+│   │   ├── routes/                 # index.js, healthRoutes.js, authRoutes.js, matchRoutes.js
+│   │   ├── scripts/                # seedAdmin.js
+│   │   ├── services/               # authService, cricketScoringService, simulatorService, matchService, predictionService, leaderboardService, chatService, aiService
+│   │   ├── utils/                  # AppError.js
+│   │   ├── ws/                     # roomManager.js, wsServer.js
+│   │   ├── app.js                  # Express app factory (trust proxy + CORS allowlist)
+│   │   └── server.js               # Entrypoint (MongoDB + indexes + auto simulator + WS + graceful shutdown)
+│   ├── tests/                      # API, WS replay, 50-client load, E2E journey & unit tests
+│   ├── railway.json                # Railway persistent service deployment config
 │   ├── .env.example
 │   └── package.json
 ├── docs/
-│   ├── API_CONTRACT.md      # REST & WebSocket contract
-│   └── TEST_LOG.md          # Verification history & actual results
-├── .env.example             # Combined placeholder env reference
+│   ├── AI_PROMPTS.md               # Moderation, commentary & Ask the Match prompts + guardrails
+│   ├── API_CONTRACT.md             # REST endpoints, request/response JSON & WS protocol
+│   └── TEST_LOG.md                 # Executed checks, 50-client WS load metrics & results
+├── .env.example                    # Combined placeholder env reference
 ├── .gitignore
-├── ARCHITECTURE.md          # System architecture & schemas
-├── PROJECT_SPEC.md          # Product requirements & acceptance criteria
-└── PROJECT_WORKFLOW.md      # Mandatory GitHub workflow rules
+├── ARCHITECTURE.md                 # System design, DB models, WS replay & AI usage
+├── PROJECT_SPEC.md                 # Product requirements & role capabilities
+├── PROJECT_WORKFLOW.md             # Mandatory GitHub workflow & reporting standards
+└── render.yaml                     # Render persistent web service blueprint
 ```
 
 ---
 
-## Quick Start (Local Development)
+## Local Setup & Installation
 
-### 1. Configure Environment Variables
-Copy the placeholder templates (never commit real `.env` files):
+### 1. Clone & Install Dependencies
+```bash
+git clone https://github.com/samaypandey184517/krikbuzz-live.git
+cd krikbuzz-live
 
+cd server && npm install
+cd ../client && npm install
+```
+
+### 2. Configure Environment Variables (Never Commit `.env`)
 ```bash
 cp server/.env.example server/.env
 cp client/.env.example client/.env
 ```
 
-Fill in `MONGODB_URI`, `JWT_SECRET`, and (later) `GEMINI_API_KEY` inside `server/.env`.
+#### Environment Variables Reference
+| Variable | Location | Secret? | Purpose |
+| --- | --- | --- | --- |
+| `MONGODB_URI` | Backend (`server`) | Yes | MongoDB / MongoDB Atlas connection string |
+| `JWT_SECRET` | Backend (`server`) | Yes | Strong random secret (`>= 32` chars) for JWT signing |
+| `GEMINI_API_KEY` | Backend (`server`) | Yes | Google Gemini API key (`@google/genai` on backend only) |
+| `GEMINI_MODEL` | Backend (`server`) | No | Active model alias (`gemini-flash-latest`) |
+| `AI_TIMEOUT_MS` | Backend (`server`) | No | Gemini request timeout ms (default `8000`) |
+| `FRONTEND_URL` | Backend (`server`) | No | Comma-separated allowed CORS origins (e.g., `https://krikbuzz-live.vercel.app`) |
+| `PORT` | Backend (`server`) | No | HTTP + WebSocket listen port (default `5000`) |
+| `SIMULATOR_INTERVAL_MS` | Backend (`server`) | No | Auto-simulator interval ms (default `3000`) |
+| `ADMIN_NAME` / `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Backend (`server`) | Yes | Used solely by `npm run seed:admin` |
+| `VITE_API_BASE_URL` | Frontend (`client`) | No | Public backend REST base URL (`/api` locally, `https://<backend>/api` on Vercel) |
+| `VITE_WS_URL` | Frontend (`client`) | No | Public WebSocket endpoint (`ws://localhost:5000/ws` locally, `wss://<backend>/ws` on Vercel) |
 
-### 2. Run the Backend (`server/`)
+> **Security Rule:** Never prefix server secrets (`MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `ADMIN_PASSWORD`) with `VITE_`. Only `VITE_API_BASE_URL` and `VITE_WS_URL` are embedded into the Vite frontend bundle.
+
+### 3. Seed Admin Account & Run Locally
 ```bash
 cd server
-npm install
+npm run seed:admin
 npm run dev
 ```
-Backend runs at `http://localhost:5000`. Verify health:
-```bash
-curl http://localhost:5000/api/health
-# Expected: {"status":"ok"}
-```
-
-### 3. Run the Frontend (`client/`)
-Open a second terminal:
+In a second terminal:
 ```bash
 cd client
-npm install
 npm run dev
 ```
-Frontend runs at `http://localhost:5173`. Vite proxies `/api` and `/ws` requests to `http://localhost:5000`.
+- Backend API & WebSocket: `http://localhost:5000` (`GET /api/health` returns `{"status":"ok"}`)
+- Frontend App: `http://localhost:5173`
 
 ---
 
-## Available Scripts
+## Testing Commands
 
-### Backend (`server/`)
-- `npm run dev` — Start server with Node file watcher (`node --watch src/server.js`)
-- `npm start` — Start production server
-- `npm run seed:admin` — Seed an admin account safely from `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `server/.env`
-- `npm test` — Run backend tests (`node --test`)
+```bash
+# Backend unit, integration, API contract, E2E journey & 50-client WS load tests
+cd server
+npm test
 
-### Frontend (`client/`)
-- `npm run dev` — Start Vite dev server
-- `npm run build` — Build production bundle into `dist/`
-- `npm run preview` — Preview production build locally
+# Frontend unit tests & Vite production build
+cd client
+node --test tests/*.test.js
+npm run build
+```
+
+See [docs/TEST_LOG.md](./docs/TEST_LOG.md) for all executed checks and measured metrics, [docs/API_CONTRACT.md](./docs/API_CONTRACT.md) for endpoint payloads, [ARCHITECTURE.md](./ARCHITECTURE.md) for Mongoose schemas & WebSocket replay mechanics, and [docs/AI_PROMPTS.md](./docs/AI_PROMPTS.md) for grounded AI prompt rules and `AiInteraction` audit logging.
 
 ---
 
-## Documentation
+## Production Deployment Guide
 
-- [PROJECT_SPEC.md](./PROJECT_SPEC.md) — Product requirements & roles
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — System design, DB schemas, WS replay & AI plan
-- [PROJECT_WORKFLOW.md](./PROJECT_WORKFLOW.md) — Mandatory GitHub workflow rules
-- [docs/API_CONTRACT.md](./docs/API_CONTRACT.md) — REST & WebSocket contracts
-- [docs/TEST_LOG.md](./docs/TEST_LOG.md) — Executed tests and actual results
+### Step 1: Database — MongoDB Atlas
+1. Create a MongoDB Atlas cluster and database user with read/write privileges on `krikbuzz_live`.
+2. Allow network access from your backend service (Render/Railway outbound IPs or restricted CIDR; `0.0.0.0/0` only if required by dynamic platform IPs).
+3. Copy the SRV connection string (`mongodb+srv://...`) into `MONGODB_URI`.
+4. Database indexes (`User.email`, `Ball.{matchId,seq}`, `Prediction.{userId,matchId,matchCycle,innings,over}`, `Chat`, `AiInteraction`) are automatically verified on boot via `ensureDatabaseIndexes()` in `server/src/config/db.js`.
+
+### Step 2: Backend — Render or Railway (Persistent Web Service)
+Krikbuzz Live requires a **persistent** WebSocket + interval simulator host (do not deploy the Express/WS backend as serverless functions).
+
+- **Option A — Render (`render.yaml`):**
+  1. Connect the GitHub repository in Render (**New -> Blueprint** or **Web Service** with Root Directory `server`).
+  2. Build Command: `npm install --omit=dev` | Start Command: `npm start` | Health Check Path: `/api/health`.
+  3. Set backend environment variables (`NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `GEMINI_API_KEY`, `FRONTEND_URL`, `SIMULATOR_INTERVAL_MS=3000`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+- **Option B — Railway (`server/railway.json`):**
+  1. Create a Railway service pointing to `server/` root directory.
+  2. Railway automatically uses `server/railway.json` (`startCommand: "npm start"`, `healthcheckPath: "/api/health"`).
+  3. Configure the exact same backend environment variables in Railway Variables.
+- After the first deploy is healthy, run the one-time admin seed command in the Render/Railway shell:
+  ```bash
+  npm run seed:admin
+  ```
+
+### Step 3: Frontend — Vercel (`client/vercel.json`)
+1. Import the GitHub repository in Vercel and set **Root Directory** to `client`.
+2. Framework Preset: **Vite** | Build Command: `npm run build` | Output Directory: `dist`.
+3. `client/vercel.json` automatically configures SPA routing rewrites (`/(.*) -> /index.html`).
+4. Set Vercel Environment Variables:
+   - `VITE_API_BASE_URL=https://<your-render-or-railway-domain>/api`
+   - `VITE_WS_URL=wss://<your-render-or-railway-domain>/ws`
+5. Deploy, then copy the final Vercel URL (`https://<your-app>.vercel.app`) back into the backend's `FRONTEND_URL` env variable and restart/redeploy the backend so strict CORS allows the live frontend origin.
+
+### Step 4: Post-Deployment Live Verification Checklist (10 Checks)
+Run these checks against your live URLs (never mark cloud deployment complete before confirming each):
+1. Open the live Vercel URL and navigate `/`, `/matches/demo`, `/leaderboard`, `/community` (plus hard browser refresh on deep links to verify `vercel.json` SPA rewrites).
+2. Verify `GET https://<backend-domain>/api/health` returns `{"status":"ok"}`.
+3. Test **Signup** (`/signup`) and **Login** (`/login`) + page reload (`GET /api/auth/me` session persistence).
+4. Confirm the **always-running live simulator** automatically advances balls every ~3s on `/matches/demo`.
+5. Confirm **WebSocket connection** (`Connected` badge + live ball updates without manual refresh).
+6. Test **Reconnect & replay** (toggle browser DevTools Offline for 10s, then back Online -> confirm missed balls replay in sequence with zero duplicates).
+7. Submit an **Over Prediction** before an over begins, verify it locks when the over starts, and confirm points award (`10` / `3` / `0`) on leaderboard once the over completes.
+8. Send a **Fan Chat** message (verify real-time delivery + test `422` abusive rejection + >5 msgs/10s `429` rate limit).
+9. Test **Ask the Match** with `"Who is the top scorer?"` and an out-of-scope question.
+10. Repeat critical checks in an **Incognito browser window** to verify clean-cache JWT auth, CORS, and WebSocket behavior.
+
+---
+
+## Known Limitations
+
+- **Live Cloud Hosting:** Production deployment manifests (`render.yaml`, `server/railway.json`, `client/vercel.json`) are prepared and local MongoDB + automated tests passed, while external cloud provisioning (Vercel, Render/Railway, MongoDB Atlas) and the 10 live post-deployment URL checks are completed once deployed.
+- **Single-Instance Simulator & Rate Limiter:** The cricket simulator queue and HTTP rate-limiter counters run in-memory per Node.js process, so the backend must run as a single persistent WebSocket instance (horizontal scaling later would use Redis Pub/Sub and a distributed rate-limit store).
+- **Admin UI Scope:** Backend `POST /api/matches/:id/simulate` and `GET /api/auth/admin-check` are live and RBAC-protected, whereas full admin match creation and chat soft-delete write endpoints from Section 9 of `docs/API_CONTRACT.md` remain future enhancements.
+- **Synthetic Demo Match:** Unless additional matches are added directly in MongoDB, the continuous simulator runs the synthetic `demo` match (`IND` vs `AUS`, 5 overs per innings cycle).

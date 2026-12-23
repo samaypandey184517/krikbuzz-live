@@ -1,7 +1,7 @@
 import http from 'node:http';
 import env, { validateEnv } from './config/env.js';
-import { connectDatabase, disconnectDatabase } from './config/db.js';
-import createGeminiClient from './config/gemini.js';
+import { connectDatabase, disconnectDatabase, ensureDatabaseIndexes } from './config/db.js';
+import createGeminiClient, { isUsableApiKey } from './config/gemini.js';
 import createApp from './app.js';
 import createSimulatorService from './services/simulatorService.js';
 import createPredictionService from './services/predictionService.js';
@@ -73,22 +73,43 @@ simulator = createSimulatorService({
 async function startServer() {
   validateEnv({ requireDb: true, requireJwt: true });
   await connectDatabase();
+  await ensureDatabaseIndexes();
+
+  if (!isUsableApiKey(env.geminiApiKey)) {
+    console.warn(
+      '[Server] GEMINI_API_KEY is missing or placeholder; running AI commentary & Ask the Match in deterministic fallback mode.'
+    );
+  }
 
   await simulator.start();
 
-  server.listen(env.port, () => {
+  server.listen(env.port, '0.0.0.0', () => {
     console.log(
-      `[Server] Krikbuzz Live API & WS listening on http://localhost:${env.port} (${env.nodeEnv})`
+      `[Server] Krikbuzz Live API & WS listening on http://0.0.0.0:${env.port} (${env.nodeEnv})`
     );
   });
 }
 
+let isShuttingDown = false;
+
 async function shutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
   console.log(`[Server] Received ${signal}. Shutting down gracefully...`);
+
+  const forceTimer = setTimeout(() => {
+    console.error('[Server] Forced exit after shutdown timeout.');
+    process.exit(1);
+  }, 8000);
+  if (typeof forceTimer.unref === 'function') {
+    forceTimer.unref();
+  }
+
   simulator.stop();
   await wsServer.close();
   server.close(async () => {
     await disconnectDatabase();
+    clearTimeout(forceTimer);
     process.exit(0);
   });
 }

@@ -1,7 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import env from './config/env.js';
+import env, { getAllowedOrigins } from './config/env.js';
+import AppError from './utils/AppError.js';
 import User from './models/User.js';
 import Match from './models/Match.js';
 import Ball from './models/Ball.js';
@@ -45,11 +46,24 @@ export function createApp({
   disableAiRateLimit = false,
 } = {}) {
   const app = express();
+  const allowedOrigins = getAllowedOrigins(env.clientUrl);
 
+  app.set('trust proxy', 1);
   app.use(helmet());
   app.use(
     cors({
-      origin: env.clientUrl,
+      origin(requestOrigin, callback) {
+        if (!requestOrigin) {
+          return callback(null, true);
+        }
+        const normalized = requestOrigin.trim().replace(/\/+$/, '');
+        if (allowedOrigins.includes(normalized)) {
+          return callback(null, true);
+        }
+        return callback(
+          new AppError(`Origin "${requestOrigin}" is not allowed by CORS.`, 403, 'CORS_FORBIDDEN')
+        );
+      },
       credentials: true,
     })
   );
