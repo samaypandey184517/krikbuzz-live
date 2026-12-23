@@ -476,12 +476,13 @@ Prompt templates and safety guardrails are documented in [`docs/AI_PROMPTS.md`](
 
 ---
 
-## 9. Admin Controls (`/api/admin`)
+## 9. Admin Controls (`POST /api/matches/:id/simulate` & `/api/admin`)
 
 All endpoints require `Authorization: Bearer <token>` AND `role === "admin"`.
 
 | Method & Path | Purpose | Request Body (key fields) |
 | --- | --- | --- |
+| `POST /api/matches/:id/simulate` | Advance match by 1 ball (random weighted outcome if `{}` or custom delivery), persist `Ball`, broadcast WS, queue AI commentary, and settle completed over | `{}` or `{ runsBat?, extrasType?, extras?, wicket?, wicketKind? }` |
 | `POST /api/admin/matches` | Create a new match | `{ title, format, totalOvers, venue, teams, toss }` |
 | `PATCH /api/admin/matches/:matchId` | Update match metadata / status | `{ status, venue, ... }` |
 | `POST /api/admin/matches/:matchId/simulator/start` | Start/resume auto ball simulator | `{ intervalMs?: 3000, seed?: "demo-1" }` |

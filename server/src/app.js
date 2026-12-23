@@ -15,6 +15,7 @@ import createPredictionService from './services/predictionService.js';
 import createLeaderboardService from './services/leaderboardService.js';
 import createAiService from './services/aiService.js';
 import createChatService from './services/chatService.js';
+import createSimulatorService from './services/simulatorService.js';
 import createAuthController from './controllers/authController.js';
 import createMatchController from './controllers/matchController.js';
 import createPredictionController from './controllers/predictionController.js';
@@ -35,6 +36,8 @@ export function createApp({
   aiInteractionModel = AiInteraction,
   geminiClient = createGeminiClient(),
   onChatApproved = null,
+  onSimulateStep = null,
+  onBallSimulated = null,
   getJwtSecret = () => env.jwtSecret,
   getJwtExpiresIn = () => env.jwtExpiresIn,
   disableRateLimit = false,
@@ -81,8 +84,28 @@ export function createApp({
     onMessageApproved: onChatApproved,
   });
 
+  const defaultSimulator = createSimulatorService({
+    matchModel,
+    ballModel,
+    registry: new Map(),
+    onBallPersisted: (payload) => onBallSimulated?.(payload),
+    onBallAiCommentary: ({ matchId, ball }) =>
+      aiService.processBallCommentary({ matchId, ball }),
+    onOverComplete: async ({ matchId, matchCycle, innings, over, runs }) => {
+      await predictionService.settleOverPredictions({
+        matchId,
+        matchCycle,
+        innings,
+        over,
+        actualRuns: runs,
+      });
+    },
+  });
+
+  const simulateStep = onSimulateStep || (({ matchId, delivery }) => defaultSimulator.tickMatch(matchId, delivery));
+
   const authController = createAuthController(authService);
-  const matchController = createMatchController(matchService);
+  const matchController = createMatchController(matchService, { simulateStep });
   const predictionController = createPredictionController({
     predictionService,
     leaderboardService,
@@ -106,6 +129,7 @@ export function createApp({
     chatController,
     aiController,
     verifyToken,
+    requireAdmin,
     disableChatRateLimit,
     disableAiRateLimit,
   });

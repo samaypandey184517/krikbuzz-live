@@ -5,6 +5,7 @@ import {
   validateChatBody,
   validateMatchIdParam,
   validatePredictionBody,
+  validateSimulateBody,
   validateSinceQuery,
 } from '../middleware/validate.js';
 
@@ -14,6 +15,7 @@ export function createMatchRoutes({
   chatController,
   aiController,
   verifyToken,
+  requireAdmin,
   disableChatRateLimit = false,
   disableAiRateLimit = false,
 }) {
@@ -45,6 +47,17 @@ export function createMatchRoutes({
     validateSinceQuery,
     matchController.getMatchBalls
   );
+
+  if (verifyToken && requireAdmin) {
+    router.post(
+      '/:id/simulate',
+      verifyToken,
+      requireAdmin,
+      validateMatchIdParam('id'),
+      validateSimulateBody,
+      matchController.simulateBall
+    );
+  }
 
   if (predictionController && verifyToken) {
     router.post(

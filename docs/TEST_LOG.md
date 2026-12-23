@@ -201,3 +201,18 @@ Records all executed verification checks, commands, and actual results per devel
 | Frontend unit tests & build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `14/14` unit tests passed in `1467.73ms` (`authValidators`, `matchAdapter`, `wsReplayHelper`, `wsClient` routing for `chat_message`/`prediction_settled`/`ai_commentary_update`); `vite build` transformed `133 modules` cleanly in `2.85s` (`dist/assets/index-CROUweCz.js` `346.73 kB`, `dist/assets/index-3pYlT5v_.css` `33.43 kB`). |
 | Backend + E2E Journey test suite | `Set-Location server; npm test` | **PASS** | `38/38` subtests across `31` top-level tests passed in `4.33s` (`BypassSandbox`), including `journey.test.js` (`signup -> login -> /api/auth/me -> GET /api/matches -> POST /api/matches/demo/predictions -> 6 live WS balls -> prediction_settled + leaderboard 10 pts -> POST /api/matches/demo/chat + WS chat_message -> POST /api/matches/demo/ask`). WS latency `avg=1.18ms, max=2.46ms`. |
 | Secret scan & `git status` | `git grep` + `git status` | **PASS** | Zero secrets; no `.env`, `node_modules/`, or `dist/` staged. |
+
+---
+
+## Phase 9 — Comprehensive QA Audit, M1–M7 API Contracts & 50-Client WebSocket Load Test (`test: verify application functionality`)
+
+**Date:** 2026-12-24  
+**Environment:** Windows, Node.js `v22.14.0`, npm `10.9.2`, Local MongoDB `8.2.5`
+
+| Check | Command | Result | Notes |
+| --- | --- | --- | --- |
+| Full backend suite + M1–M7 API Contract + 50-Client WS Load Test | `Set-Location server; npm test` | **PASS** | `40/40` subtests across `33` top-level tests passed in `5.20s` (`BypassSandbox`):<br>- `apiContractAndSimulate.test.js`: Verified all `10` API contract endpoints (`GET /api/health`, `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/matches`, `GET /api/matches/:id/balls?since=<seq>`, `POST /api/matches/:id/predictions`, `GET /api/matches/:id/leaderboard`, `POST /api/matches/:id/chat`, `POST /api/matches/:id/ask`, `POST /api/matches/:id/simulate`) plus server-side RBAC on `/simulate` (`401` unauth, `403` fan, `200` admin).<br>- `wsLoad50.test.js` (50 simultaneous clients × 20 balls + 10 mid-stream disconnect/reconnect): Connected `50/50`, received `1000/1000`, missing `0`, duplicates `0`, connection failures `0`, reconnected `10/10` with full ascending replay, latency `avg=15.55ms`, `p95=56.14ms`, `max=70.35ms`. |
+| Live MongoDB persistence & API verification probe | `node -e` against temp DB `krikbuzz_live_qa_verify` | **PASS** | Connected to local MongoDB, started `SIMULATOR_INTERVAL_MS=300` auto-simulator (`2` auto balls), ran admin `POST /api/matches/demo/simulate` (`seq=3`), signed up fan, locked prediction (`6-10`), posted approved chat + rejected `422` abusive chat, verified grounded `POST /api/matches/demo/ask` top scorer (`R. Sharma (Demo)`), and dropped temp DB cleanly. |
+| Frontend unit tests & production build | `Set-Location client; node --test tests/*.test.js; npm run build` | **PASS** | `14/14` unit tests passed (`1453.75ms`); `vite build` transformed `133 modules` cleanly in `3.43s` (`dist/assets/index-B3KTCynE.js` `347.63 kB`, `dist/assets/index-3pYlT5v_.css` `33.43 kB`, 0 errors). |
+| Frontend responsive & accessibility audit | PowerShell static check across `client/src/**/*.jsx` | **PASS** | Verified Tailwind `sm:/md:/lg:` breakpoints, `overflow-x-auto`/`min-w-0`/`truncate` table/card overflow guards, `aria-*`/`role=*` labels, loading/error/retry UI states, and offline status bar. |
+| Secret scan & `git status` | `git grep` + `git status` | **PASS** | Zero secrets; no `.env`, `node_modules/`, or `dist/` staged. |

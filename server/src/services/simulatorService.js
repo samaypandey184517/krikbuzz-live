@@ -1,6 +1,7 @@
 import Match from '../models/Match.js';
 import Ball from '../models/Ball.js';
 import env from '../config/env.js';
+import AppError from '../utils/AppError.js';
 import {
   DEMO_MATCH_SLUG,
   DEMO_TOTAL_OVERS,
@@ -261,9 +262,80 @@ export function createSimulatorService({
     return registry.has(matchKey);
   }
 
+  async function tickMatch(targetMatchId = DEMO_MATCH_SLUG, customDelivery = null) {
+    if (!targetMatchId || targetMatchId === matchKey) {
+      return tick(customDelivery);
+    }
+
+    return enqueue(async () => {
+      const matchDoc = await matchModel.findById(targetMatchId);
+      if (!matchDoc) {
+        throw new AppError('Match not found.', 404, 'NOT_FOUND');
+      }
+
+      let workingState = toPlainObject(matchDoc);
+      if (workingState.status === 'completed') {
+        throw new AppError('Match is already completed.', 409, 'MATCH_COMPLETED');
+      }
+      if (workingState.status === 'innings_break') {
+        workingState = startSecondInnings(workingState);
+      }
+
+      const activeInnings = workingState.innings[(workingState.currentInnings || 1) - 1];
+      const bowlingTeam =
+        workingState.teams.home.shortName === activeInnings?.bowlingTeam
+          ? workingState.teams.home
+          : workingState.teams.away;
+
+      const delivery =
+        customDelivery || pickWeightedOutcome(rng, bowlingTeam?.players || []);
+
+      const { matchState: nextState, ballPayload, completedOver } = applyDeliveryToMatch(
+        workingState,
+        delivery
+      );
+
+      const savedBall = await ballModel.create(ballPayload);
+      await persistMatchUpdate(matchDoc, nextState);
+
+      const resolvedMatchId = nextState.slug || String(nextState.id || nextState._id);
+
+      if (typeof onBallPersisted === 'function') {
+        onBallPersisted({
+          matchId: resolvedMatchId,
+          ball: savedBall,
+          match: nextState,
+        });
+      }
+
+      if (typeof onBallAiCommentary === 'function') {
+        Promise.resolve(
+          onBallAiCommentary({
+            matchId: resolvedMatchId,
+            ball: savedBall,
+            match: nextState,
+          })
+        ).catch((error) => {
+          logger.error?.('[Simulator] Async AI commentary failed:', error?.message || error);
+        });
+      }
+
+      if (completedOver && typeof onOverComplete === 'function') {
+        await onOverComplete({
+          matchId: resolvedMatchId,
+          matchCycle: nextState.matchCycle || 1,
+          ...completedOver,
+        });
+      }
+
+      return { match: nextState, ball: savedBall, completedOver };
+    });
+  }
+
   return {
     ensureDemoMatch,
     tick,
+    tickMatch,
     start,
     stop,
     isRunning,

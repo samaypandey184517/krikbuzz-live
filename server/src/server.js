@@ -10,8 +10,10 @@ import createAiService from './services/aiService.js';
 import attachWebSocketServer from './ws/wsServer.js';
 
 let broadcastChatApproved = null;
+let simulator = null;
 const app = createApp({
   onChatApproved: (payload) => broadcastChatApproved?.(payload),
+  onSimulateStep: ({ matchId, delivery }) => simulator.tickMatch(matchId, delivery),
 });
 const server = http.createServer(app);
 const wsServer = attachWebSocketServer({ server });
@@ -28,7 +30,7 @@ const aiService = createAiService({
   geminiClient: createGeminiClient(),
 });
 
-const simulator = createSimulatorService({
+simulator = createSimulatorService({
   onBallPersisted: (payload) => wsServer.broadcastBall(payload),
   onBallAiCommentary: ({ matchId, ball }) =>
     aiService.processBallCommentary({

@@ -13,6 +13,8 @@ function AdminDashboardPage() {
   const [matches, setMatches] = useState([]);
   const [chatMessages, setChatMessages] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [simulatingId, setSimulatingId] = useState('');
+  const [simResult, setSimResult] = useState('');
   const [error, setError] = useState('');
 
   const loadAdminOverview = useCallback(async () => {
@@ -40,6 +42,26 @@ function AdminDashboardPage() {
       setLoadingData(false);
     }
   }, [isAuthenticated, isAdmin]);
+
+  async function handleSimulateBall(matchId) {
+    setSimulatingId(matchId);
+    setSimResult('');
+    setError('');
+    try {
+      const res = await api.post(`/matches/${matchId}/simulate`, {});
+      const ball = res.data?.ball;
+      if (ball) {
+        setSimResult(
+          `Simulated ${matchId} seq #${ball.seq} (${ball.displayOver}): ${ball.commentary}`
+        );
+      }
+      await loadAdminOverview();
+    } catch (err) {
+      setError(extractApiErrorMessage(err, 'Failed to simulate delivery.'));
+    } finally {
+      setSimulatingId('');
+    }
+  }
 
   useEffect(() => {
     loadAdminOverview();
@@ -112,6 +134,15 @@ function AdminDashboardPage() {
         </button>
       </div>
 
+      {simResult && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200"
+        >
+          {simResult}
+        </div>
+      )}
+
       {loadingData ? (
         <div className="rounded-2xl border border-slate-800 bg-navy-850 p-8 text-center text-sm text-slate-300">
           Loading live backend telemetry...
@@ -138,12 +169,22 @@ function AdminDashboardPage() {
                       <h3 className="mt-1.5 text-sm font-bold text-white">{match.title}</h3>
                       <p className="mt-0.5 text-xs text-slate-400">{match.statusNote}</p>
                     </div>
-                    <Link
-                      to={`/matches/${match.id}`}
-                      className="shrink-0 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-navy-950 transition hover:bg-emerald-400"
-                    >
-                      Open Stream →
-                    </Link>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={simulatingId === match.id}
+                        onClick={() => handleSimulateBall(match.id)}
+                        className="rounded-xl border border-emerald-500/45 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500 hover:text-navy-950 disabled:opacity-50"
+                      >
+                        {simulatingId === match.id ? 'Simulating...' : 'Simulate Ball'}
+                      </button>
+                      <Link
+                        to={`/matches/${match.id}`}
+                        className="rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-navy-950 transition hover:bg-emerald-400"
+                      >
+                        Open Stream →
+                      </Link>
+                    </div>
                   </div>
                 ))}
               </div>

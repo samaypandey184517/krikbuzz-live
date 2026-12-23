@@ -166,3 +166,55 @@ export function validateAskBody(req, _res, next) {
   req.validatedBody = { question };
   return next();
 }
+
+const VALID_EXTRAS_TYPES = ['none', 'wide', 'noball', 'bye', 'legbye'];
+
+export function validateSimulateBody(req, _res, next) {
+  const raw = req.body && typeof req.body === 'object' ? req.body : {};
+  const hasCustomFields =
+    raw.runsBat !== undefined ||
+    raw.extrasType !== undefined ||
+    raw.extras !== undefined ||
+    raw.wicket !== undefined;
+
+  if (!hasCustomFields) {
+    req.validatedBody = null;
+    return next();
+  }
+
+  const runsBat = raw.runsBat === undefined ? 0 : Number(raw.runsBat);
+  const extrasType = raw.extrasType === undefined ? 'none' : String(raw.extrasType).trim();
+  const extras =
+    raw.extras === undefined ? (extrasType === 'none' ? 0 : 1) : Number(raw.extras);
+  const wicket = Boolean(raw.wicket);
+  const wicketKind = typeof raw.wicketKind === 'string' ? raw.wicketKind.trim() : 'caught';
+
+  if (!Number.isInteger(runsBat) || runsBat < 0 || runsBat > 6) {
+    return next(
+      new AppError('runsBat must be an integer between 0 and 6.', 400, 'VALIDATION_ERROR')
+    );
+  }
+  if (!VALID_EXTRAS_TYPES.includes(extrasType)) {
+    return next(
+      new AppError(
+        `extrasType must be one of: ${VALID_EXTRAS_TYPES.join(', ')}.`,
+        400,
+        'VALIDATION_ERROR'
+      )
+    );
+  }
+  if (!Number.isInteger(extras) || extras < 0 || extras > 6) {
+    return next(
+      new AppError('extras must be an integer between 0 and 6.', 400, 'VALIDATION_ERROR')
+    );
+  }
+
+  req.validatedBody = {
+    runsBat,
+    extrasType,
+    extras,
+    wicket,
+    ...(wicket ? { wicketKind } : {}),
+  };
+  return next();
+}

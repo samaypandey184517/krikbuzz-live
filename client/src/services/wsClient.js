@@ -110,7 +110,7 @@ export function createMatchWsClient({
         return;
       }
 
-      if (parsed?.type === 'prediction_settled') {
+      if (parsed?.type === 'prediction_settled' || parsed?.type === 'leaderboard_update') {
         onPredictionSettled?.(parsed);
         return;
       }

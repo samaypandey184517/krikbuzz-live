@@ -1,4 +1,4 @@
-export function createMatchController(matchService) {
+export function createMatchController(matchService, { simulateStep = null } = {}) {
   async function listMatches(req, res, next) {
     try {
       const status = typeof req.query?.status === 'string' ? req.query.status.trim() : undefined;
@@ -40,7 +40,33 @@ export function createMatchController(matchService) {
     }
   }
 
-  return { listMatches, getMatchById, getMatchBalls };
+  async function simulateBall(req, res, next) {
+    try {
+      if (typeof simulateStep !== 'function') {
+        return res.status(501).json({
+          success: false,
+          error: { code: 'NOT_IMPLEMENTED', message: 'Simulator handler unavailable.' },
+        });
+      }
+
+      const result = await simulateStep({
+        matchId: req.params.id,
+        delivery: req.validatedBody || null,
+      });
+
+      return res.status(200).json({
+        success: true,
+        ball: result.ball,
+        match: result.match,
+        completedOver: result.completedOver,
+        data: result,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  return { listMatches, getMatchById, getMatchBalls, simulateBall };
 }
 
 export default createMatchController;
