@@ -56,8 +56,10 @@ function LeaderboardTable({
       <section className="rounded-2xl border border-slate-800/90 bg-navy-850/90 p-5 sm:p-6">
         <h2 className="mb-4 text-lg font-bold text-white">{title}</h2>
         <EmptyState
-          title="Leaderboard is empty"
-          description="Predictor rankings will appear here once fans submit over predictions and overs finish."
+          title="No settled predictions yet"
+          description="Sign in, pick a bucket (0-5, 6-10, or 11+) for an upcoming over in the Live Match Centre, and wait for that over (6 legal balls) to finish to earn leaderboard points!"
+          actionLabel="Predict on Live Match →"
+          actionTo="/matches/demo"
         />
       </section>
     );

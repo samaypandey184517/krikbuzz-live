@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import Navbar from './components/layout/Navbar.jsx';
 import Footer from './components/layout/Footer.jsx';
 import HomePage from './pages/HomePage.jsx';
+import MatchesPage from './pages/MatchesPage.jsx';
 import MatchCentrePage from './pages/MatchCentrePage.jsx';
 import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import CommunityPage from './pages/CommunityPage.jsx';
@@ -38,7 +39,7 @@ function App() {
           <div className="flex-1">
             <Routes>
               <Route path="/" element={<HomePage />} />
-              <Route path="/matches" element={<HomePage />} />
+              <Route path="/matches" element={<MatchesPage />} />
               <Route path="/matches/:matchId" element={<MatchCentrePage />} />
               <Route path="/leaderboard" element={<LeaderboardPage />} />
               <Route path="/community" element={<CommunityPage />} />
