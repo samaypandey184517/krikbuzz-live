@@ -152,3 +152,29 @@ test('Simulator prevents duplicate timers and auto-generates deliveries on inter
   assert.equal(simA.isRunning(), false);
   assert.ok(ballModel._items.length >= 2);
 });
+
+test('Simulator prunes old demo balls past retentionLimit on cycle reset while keeping latestSeq unbroken', async () => {
+  const matchModel = createInMemoryMatchModel();
+  const ballModel = createInMemoryBallModel();
+
+  const sim = createSimulatorService({
+    matchModel,
+    ballModel,
+    totalOvers: 1,
+    retentionLimit: 6,
+    rng: () => 0.1,
+    registry: new Map(),
+    logger: { log() {}, error() {} },
+  });
+
+  // 1 over per innings -> 12 balls complete match cycle 1, 13th ball triggers reset & retention prune
+  for (let i = 0; i < 13; i += 1) {
+    await sim.tick({ runsBat: 1, extrasType: 'none', extras: 0, wicket: false });
+  }
+  await new Promise((r) => setTimeout(r, 20));
+
+  const matchDoc = await matchModel.findOne({ slug: 'demo' });
+  assert.equal(matchDoc.matchCycle, 2);
+  assert.equal(matchDoc.latestSeq, 13);
+  assert.ok(ballModel._items.length <= 7);
+});

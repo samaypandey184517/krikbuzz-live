@@ -5,6 +5,7 @@ export function createMatchController(matchService, { simulateStep = null } = {}
       const matches = await matchService.listMatches({ status });
       return res.status(200).json({
         success: true,
+        matches,
         data: { matches },
       });
     } catch (error) {
@@ -17,6 +18,7 @@ export function createMatchController(matchService, { simulateStep = null } = {}
       const match = await matchService.getMatchById(req.params.id);
       return res.status(200).json({
         success: true,
+        match,
         data: { match },
       });
     } catch (error) {
@@ -33,6 +35,11 @@ export function createMatchController(matchService, { simulateStep = null } = {}
       });
       return res.status(200).json({
         success: true,
+        matchId: result.matchId,
+        since: result.since,
+        latestSeq: result.latestSeq,
+        balls: result.balls,
+        hasMore: result.hasMore,
         data: result,
       });
     } catch (error) {

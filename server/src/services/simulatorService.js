@@ -78,6 +78,7 @@ export function createSimulatorService({
   ballModel = Ball,
   intervalMs = env.simulatorIntervalMs,
   totalOvers = DEMO_TOTAL_OVERS,
+  retentionLimit = 500,
   rng = Math.random,
   registry = globalThis[globalRegistryKey],
   onBallPersisted = null,
@@ -164,6 +165,18 @@ export function createSimulatorService({
 
       if (workingState.status === 'completed') {
         workingState = resetDemoMatchCycle(workingState);
+        if (
+          retentionLimit > 0 &&
+          workingState.latestSeq > retentionLimit &&
+          typeof ballModel.deleteMany === 'function'
+        ) {
+          const cutoffSeq = workingState.latestSeq - retentionLimit;
+          ballModel
+            .deleteMany({ matchId: matchKey, seq: { $lte: cutoffSeq } })
+            .catch((err) => {
+              logger.warn?.('[Simulator] Demo ball retention cleanup skipped:', err?.message || err);
+            });
+        }
         logger.log(
           `[Simulator] Demo match reset for cycle #${workingState.matchCycle} (continuing at seq=${workingState.latestSeq + 1}).`
         );

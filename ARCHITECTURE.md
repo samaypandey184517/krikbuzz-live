@@ -444,7 +444,24 @@ Aligned with `PROJECT_WORKFLOW.md`:
 
 ---
 
-## 8. Security & Performance Risk Matrix
+## 9. Architecture Trade-offs & Scaling to 100,000 Fans
+
+### Key Architectural Trade-offs
+1. **Native `ws` + Per-Client Replay Buffer vs. Pure In-Memory Ring Buffer:** Storing every ball in MongoDB (`{ matchId, seq }` unique index) before broadcasting ensures zero lost deliveries across restarts, while attaching a client's temporary buffer before querying MongoDB prevents missing live balls that arrive mid-replay.
+2. **Asynchronous Non-Blocking AI Commentary vs. Inline Generation:** Waiting 3–4 seconds for Gemini before emitting `'ball'` would violate the <1s live update SLO; instead, persisted balls fan out immediately and enriched `ai_commentary_update` frames arrive asynchronously (falling back to deterministic cricket templates if Gemini times out or hits quota).
+3. **Rolling 500-Ball Retention for Endless `demo` Match:** Deleting demo balls older than `latestSeq - 500` on cycle resets keeps MongoDB Atlas M0 free-tier storage under ~2 MB indefinitely while preserving strictly increasing `latestSeq` for replay and deduplication.
+
+### What Breaks First at 100,000 Concurrent Fans (and How to Scale)
+1. **Single-Node Event Loop & Socket Memory (`ws` Fan-Out):** Serializing JSON and calling `ws.send()` synchronously across 100,000 sockets in one Node.js process will saturate single-core CPU and push p99 delivery latency past 1 second.
+   - *Fix (G1):* Horizontally scale stateless WebSocket edge pods behind a load balancer and publish persisted ball events over **Redis Pub/Sub** (or Kafka), keeping ~10k–15k connections per node.
+2. **MongoDB Reconnect Replay Stampede:** If a stadium/mobile network blips and 100,000 fans reconnect simultaneously with `?since=<seq>`, querying MongoDB `Ball.find` 100,000 times in 5 seconds will overwhelm primary DB connections.
+   - *Fix:* Cache the latest 200 balls per active match in **Redis** (`ZRANGEBYSCORE`), coalesce identical `since` replay slices, and enforce jittered exponential backoff client-side (`wsReplayHelper.js`).
+3. **AI & Per-User Rate Limiting:** In-memory rate-limit `Map` instances break across multiple pods, and calling Gemini per ball scales with matches while Ask the Match scales with active users.
+   - *Fix:* Move chat/AI rate limiters to **Redis**, cache identical Ask the Match FAQ snapshots for 5–10s per `seq`, and run Gemini commentary once per delivery centrally (never per viewer).
+
+---
+
+## 10. Security & Performance Risk Matrix
 
 | Risk | Severity | Mitigation |
 | --- | --- | --- |

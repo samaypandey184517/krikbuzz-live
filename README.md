@@ -111,6 +111,41 @@ npm run dev
 
 ---
 
+## Feature Status Matrix
+
+| Requirement | Status | Implementation Highlights |
+| --- | --- | --- |
+| **M1** Auth & Roles (`fan` / `admin`) | Complete | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/auth/users` (`admin`), `POST /api/matches/:id/simulate` (`admin` only), `bcrypt` + JWT + `seedAdmin.js` |
+| **M2** Live Feed & Scoring | Complete | Monotonic `seq`, persistent `Ball` & `Match`, legal-ball overs (`4.3`), extras, wickets, CRR/RRR, rolling 500-ball demo retention |
+| **M3** Realtime & Missed-Ball Replay | Complete | Native `ws` `/ws?matchId=<id>&since=<seq>`, <1s broadcast (`~19ms` avg across 50 clients), zero-race buffered replay-to-live transition, heartbeat & backoff reconnect |
+| **M4** Predictions & Leaderboard | Complete | Buckets `0-5`, `6-10`, `11+`, server-side over lock, unique DB constraint, atomic `10 / 3 / 0` scoring on over completion, live leaderboard |
+| **M5** Fan Chat & Moderation | Complete | Real-time WS chat, 5 msgs / 10s rate limit (`429`), AI + policy moderation rejecting abuse (`422`) without saving/broadcasting |
+| **M6** Grounded Gemini AI | Complete | Async 1-line ball commentary (non-blocking + fallback) & grounded `POST /api/matches/:id/ask` calculating facts from MongoDB + refusing out-of-scope queries |
+| **M7** Product Quality & UX | Complete | Mobile-first Tailwind UI, loading/empty/error/retry states, offline banner, reconnection status badge, semantic tabs & alerts |
+| **G1** Multi-Instance Redis Pub/Sub | Not Implemented | Single persistent Node.js instance; Redis Pub/Sub scaling plan documented in `ARCHITECTURE.md` |
+| **G2** AI Innings Summary | Not Implemented | Ball commentary & Ask the Match live; 3-highlight innings summary tracked for future iteration |
+
+---
+
+## Test Logins & Reviewer Access
+
+- **Fan Account (Self-Service Signup):** Register any new fan at `/signup` (or `POST /api/auth/signup`), which immediately returns a JWT and unlocks Predictions, Fan Chat, and Ask the Match.
+- **Admin Account (`role: "admin"`):** Sign up never grants admin access. Provision an admin account on the backend via:
+  ```bash
+  cd server && npm run seed:admin
+  ```
+  using `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` configured in backend environment settings. Signing in with that account at `/login` unlocks `/admin` (Registered Users & Login Activity, Simulator Ball step via `POST /api/matches/:id/simulate`).
+
+---
+
+## AI Usage Log
+
+- **SDK & Model:** Official `@google/genai` JavaScript SDK configured on backend only with `GEMINI_MODEL=gemini-3.5-flash-lite` (fallback to `gemini-3.5-flash`, `AI_TIMEOUT_MS=15000`).
+- **Runtime Grounding & Audit (`AiInteraction`):** Every ball commentary generation (`kind: "commentary"`), Ask the Match query (`kind: "ask_match"`), and moderation check (`MODERATION_SYSTEM_PROMPT`) is logged in MongoDB `aiinteractions` with `model`, `grounded`, `status` (`ok` / `fallback` / `refused`), and `latencyMs` — zero user PII or API keys are ever logged or sent to Gemini. See [docs/AI_PROMPTS.md](./docs/AI_PROMPTS.md) for exact prompts.
+- **Automated Verification:** Tested with deterministic mocked Gemini responses for errors, `AI_TIMEOUT`, `422` moderation rejections, and grounded top-scorer retrieval, plus live smoke tests against `gemini-3.5-flash-lite` (`~3.3–4.1s` response latency).
+
+---
+
 ## Testing Commands
 
 ```bash

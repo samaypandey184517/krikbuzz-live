@@ -281,6 +281,23 @@ export function createInMemoryBallModel(seedBalls = []) {
       }
       return { ...found };
     },
+
+    async deleteMany(filter = {}) {
+      let deletedCount = 0;
+      for (let i = balls.length - 1; i >= 0; i -= 1) {
+        const b = balls[i];
+        const matchOk = filter.matchId === undefined || b.matchId === filter.matchId;
+        const seqOk =
+          !filter.seq ||
+          filter.seq.$lte === undefined ||
+          b.seq <= filter.seq.$lte;
+        if (matchOk && seqOk) {
+          balls.splice(i, 1);
+          deletedCount += 1;
+        }
+      }
+      return { deletedCount };
+    },
   };
 }
 

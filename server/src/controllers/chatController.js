@@ -5,6 +5,7 @@ export function createChatController(chatService) {
       const messages = await chatService.listMessages(req.params.id, { limit });
       return res.status(200).json({
         success: true,
+        messages,
         data: { messages },
       });
     } catch (error) {

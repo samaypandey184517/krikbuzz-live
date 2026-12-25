@@ -168,7 +168,9 @@ test('API Contract Suite (M1-M7): all 10 required endpoints, RBAC on /simulate, 
 
     // 4. GET /api/matches
     const matchesRes = await fetch(`${ctx.baseUrl}/api/matches`);
+    const matchesBody = await matchesRes.json();
     assert.equal(matchesRes.status, 200);
+    assert.ok(Array.isArray(matchesBody.matches));
 
     // 5. POST /api/matches/:id/predictions
     const predRes = await fetch(`${ctx.baseUrl}/api/matches/demo/predictions`, {
@@ -234,6 +236,10 @@ test('API Contract Suite (M1-M7): all 10 required endpoints, RBAC on /simulate, 
     const ballsBody = await ballsRes.json();
     assert.equal(ballsRes.status, 200);
     assert.deepEqual(
+      ballsBody.balls.map((b) => b.seq),
+      [4, 5, 6]
+    );
+    assert.deepEqual(
       ballsBody.data.balls.map((b) => b.seq),
       [4, 5, 6]
     );
@@ -242,6 +248,7 @@ test('API Contract Suite (M1-M7): all 10 required endpoints, RBAC on /simulate, 
     const lbRes = await fetch(`${ctx.baseUrl}/api/matches/demo/leaderboard`);
     const lbBody = await lbRes.json();
     assert.equal(lbRes.status, 200);
+    assert.equal(lbBody.entries[0].totalPoints, 10);
     assert.equal(lbBody.data.entries[0].totalPoints, 10);
 
     // 9. POST /api/matches/:id/chat (approved + 422 moderation rejection)

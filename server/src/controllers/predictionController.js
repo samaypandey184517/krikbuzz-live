@@ -26,6 +26,7 @@ export function createPredictionController({ predictionService, leaderboardServi
 
       return res.status(200).json({
         success: true,
+        predictions,
         data: { predictions },
       });
     } catch (error) {
@@ -40,6 +41,8 @@ export function createPredictionController({ predictionService, leaderboardServi
 
       return res.status(200).json({
         success: true,
+        entries: leaderboard.entries,
+        leaderboard: leaderboard.entries,
         data: leaderboard,
       });
     } catch (error) {
