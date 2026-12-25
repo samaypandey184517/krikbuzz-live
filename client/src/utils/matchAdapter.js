@@ -58,7 +58,7 @@ export function adaptMatchSummaryForUi(summary) {
     statusNote:
       summary.result ||
       (score
-        ? `${battingTeam} ${score.runs}/${score.wickets} (${score.overs} ov) • Seq #${summary.latestSeq ?? 0}`
+        ? `${battingTeam} ${score.runs}/${score.wickets} (${score.overs} ov) • CRR ${score.crr ?? score.runRate ?? 0}`
         : 'Scheduled fixture'),
     recentBalls: [],
     teams: {

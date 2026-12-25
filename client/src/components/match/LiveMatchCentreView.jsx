@@ -85,7 +85,7 @@ function LiveMatchCentreView({ matchId }) {
         result ||
         (matchStatus === 'innings_break'
           ? `Innings Break — Target ${target}`
-          : `Live stream synced at seq #${lastSeq}`),
+          : `${activeBatting} ${scoreboard?.runs ?? 0}/${scoreboard?.wickets ?? 0} (${scoreboard?.overs ?? '0.0'} ov) • Live`),
       teams: {
         home: {
           name: matchDoc.teams?.home?.name || homeShort,
