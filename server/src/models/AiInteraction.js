@@ -32,7 +32,7 @@ const aiInteractionSchema = new mongoose.Schema(
     },
     model: {
       type: String,
-      default: 'gemini-flash-latest',
+      default: 'gemini-3.5-flash-lite',
     },
     grounded: {
       type: Boolean,

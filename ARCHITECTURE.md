@@ -411,7 +411,7 @@ krikbuzz-live/
 ## 6. Grounded Gemini AI Integration
 
 - **Key Safety:** `GEMINI_API_KEY` lives **only** in server `.env`. React never calls Gemini directly.
-- **Model Configuration:** Controlled by `GEMINI_MODEL` env variable (default `gemini-flash-latest` via official `@google/genai` SDK) so updating models never requires code changes.
+- **Model Configuration:** Controlled by `GEMINI_MODEL` env variable (default `gemini-3.5-flash-lite` with fallback models via official `@google/genai` SDK) so updating models never requires code changes.
 - **Grounding Context Builder (`buildMatchFacts(matchDoc, recentBalls)`):**
   Queries MongoDB for authoritative, compact facts:
   - Teams, format, status, venue, current innings, target, result

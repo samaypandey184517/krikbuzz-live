@@ -1,6 +1,6 @@
 # Krikbuzz Live — AI Prompts & Usage (`docs/AI_PROMPTS.md`)
 
-All AI features run exclusively on the Node.js backend using the official **`@google/genai`** SDK and configurable `GEMINI_MODEL` (default: `gemini-flash-latest`). `GEMINI_API_KEY` is never exposed to the frontend.
+All AI features run exclusively on the Node.js backend using the official **`@google/genai`** SDK and configurable `GEMINI_MODEL` (default: `gemini-3.5-flash-lite` with automatic fallback models). `GEMINI_API_KEY` is never exposed to the frontend.
 
 ---
 

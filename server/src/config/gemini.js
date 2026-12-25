@@ -2,9 +2,22 @@ import { GoogleGenAI } from '@google/genai';
 import env from './env.js';
 import AppError from '../utils/AppError.js';
 
+export const DEFAULT_GEMINI_FALLBACK_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash',
+];
+
 export function isUsableApiKey(apiKey) {
   const trimmed = String(apiKey || '').trim();
   return Boolean(trimmed) && !trimmed.startsWith('replace-with-');
+}
+
+function isRetryableModelError(error) {
+  const status = error?.status || error?.statusCode;
+  if (status === 404 || status === 503) return true;
+  const msg = String(error?.message || '');
+  return msg.includes('"code":404') || msg.includes('"code":503') || msg.includes('UNAVAILABLE');
 }
 
 export function createGeminiClient({
@@ -20,18 +33,19 @@ export function createGeminiClient({
     if (!isUsableApiKey(apiKey)) {
       throw new AppError('Gemini API key is not configured.', 503, 'AI_NOT_CONFIGURED');
     }
-    cachedClient = new GoogleGenAI({ apiKey });
+    cachedClient = new GoogleGenAI({ apiKey: String(apiKey).trim() });
     return cachedClient;
   }
 
-  async function generateText({
+  async function callSingleModel({
+    client,
+    targetModel,
     systemInstruction,
     prompt,
-    temperature = 0.3,
-    maxOutputTokens = 160,
-    requestTimeoutMs = timeoutMs,
+    temperature,
+    maxOutputTokens,
+    requestTimeoutMs,
   }) {
-    const client = getClient();
     const controller = new AbortController();
     let timerId = null;
 
@@ -43,7 +57,7 @@ export function createGeminiClient({
     });
 
     const sdkPromise = client.models.generateContent({
-      model,
+      model: targetModel,
       contents: prompt,
       config: {
         systemInstruction,
@@ -59,10 +73,47 @@ export function createGeminiClient({
       if (!text) {
         throw new AppError('Gemini AI returned an empty response.', 502, 'AI_EMPTY_RESPONSE');
       }
-      return { text, model };
+      return { text, model: targetModel };
     } finally {
       if (timerId) clearTimeout(timerId);
     }
+  }
+
+  async function generateText({
+    systemInstruction,
+    prompt,
+    temperature = 0.3,
+    maxOutputTokens = 160,
+    requestTimeoutMs = timeoutMs,
+  }) {
+    const client = getClient();
+    const candidates = sdkClient
+      ? [model]
+      : Array.from(new Set([model, ...DEFAULT_GEMINI_FALLBACK_MODELS].filter(Boolean)));
+
+    let lastError = null;
+    for (let i = 0; i < candidates.length; i += 1) {
+      const targetModel = candidates[i];
+      try {
+        return await callSingleModel({
+          client,
+          targetModel,
+          systemInstruction,
+          prompt,
+          temperature,
+          maxOutputTokens,
+          requestTimeoutMs,
+        });
+      } catch (error) {
+        lastError = error;
+        if (i < candidates.length - 1 && isRetryableModelError(error)) {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    throw lastError;
   }
 
   return {

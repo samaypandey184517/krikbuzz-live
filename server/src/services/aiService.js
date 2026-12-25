@@ -328,7 +328,8 @@ export function createAiService({
         model,
         latencyMs: Date.now() - startedAt,
       };
-    } catch {
+    } catch (error) {
+      logger.warn?.('[AI] Ball commentary fallback:', error?.message || error);
       return {
         commentary: fallback,
         aiStatus: 'fallback',
@@ -504,7 +505,8 @@ export function createAiService({
         status: 'ok',
         model,
       };
-    } catch {
+    } catch (error) {
+      logger.warn?.('[AI] Ask the Match fallback:', error?.message || error);
       await logInteraction({
         matchId: resolvedMatchId,
         userId,

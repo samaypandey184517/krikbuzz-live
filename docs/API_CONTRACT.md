@@ -454,7 +454,7 @@ Prompt templates and safety guardrails are documented in [`docs/AI_PROMPTS.md`](
 }
 ```
 - **Grounding & Guardrails:**
-  - Retrieves factual match & player stats from MongoDB (`Match` + `Ball`) and computes `topScorer` server-side before calling Gemini (`gemini-flash-latest` via `@google/genai`).
+  - Retrieves factual match & player stats from MongoDB (`Match` + `Ball`) and computes `topScorer` server-side before calling Gemini (`gemini-3.5-flash-lite` via `@google/genai`).
   - Only factual match data is sent to Gemini (zero user PII or secrets).
   - Unsupported/off-topic/PII questions return `status: "refused"`.
   - Scheduled matches or zero-run states return explicit unavailable-data messages.
@@ -469,7 +469,7 @@ Prompt templates and safety guardrails are documented in [`docs/AI_PROMPTS.md`](
     "answer": "R. Sharma is currently the top scorer for IND with 48 runs off 21 balls.",
     "grounded": true,
     "status": "ok",
-    "model": "gemini-flash-latest"
+    "model": "gemini-3.5-flash-lite"
   }
 }
 ```

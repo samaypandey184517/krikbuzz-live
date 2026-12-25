@@ -10,7 +10,7 @@ A full-stack, real-time cricket match centre built with **React + Vite + Tailwin
 
 - **Frontend (`client/`):** React 18, Vite 6, JavaScript, Tailwind CSS, React Router v6, Axios, native WebSocket (`wsClient`)
 - **Backend (`server/`):** Node.js (>=20, ES modules), Express, MongoDB Atlas, Mongoose 8, `ws` WebSocket, JWT (`jsonwebtoken`), `bcrypt`, Helmet, CORS, dotenv
-- **AI Integration (`server/` only):** Official `@google/genai` SDK (`gemini-flash-latest` default) with `AbortController` timeout and deterministic fallback commentary/stats
+- **AI Integration (`server/` only):** Official `@google/genai` SDK (`gemini-3.5-flash-lite` default with multi-model fallback) with `AbortController` timeout and deterministic fallback commentary/stats
 
 ---
 
@@ -84,7 +84,7 @@ cp client/.env.example client/.env
 | `MONGODB_URI` | Backend (`server`) | Yes | MongoDB / MongoDB Atlas connection string |
 | `JWT_SECRET` | Backend (`server`) | Yes | Strong random secret (`>= 32` chars) for JWT signing |
 | `GEMINI_API_KEY` | Backend (`server`) | Yes | Google Gemini API key (`@google/genai` on backend only) |
-| `GEMINI_MODEL` | Backend (`server`) | No | Active model alias (`gemini-flash-latest`) |
+| `GEMINI_MODEL` | Backend (`server`) | No | Active model (`gemini-3.5-flash-lite`) |
 | `AI_TIMEOUT_MS` | Backend (`server`) | No | Gemini request timeout ms (default `8000`) |
 | `FRONTEND_URL` | Backend (`server`) | No | Comma-separated allowed CORS origins (e.g., `https://krikbuzz-live.vercel.app`) |
 | `PORT` | Backend (`server`) | No | HTTP + WebSocket listen port (default `5000`) |
