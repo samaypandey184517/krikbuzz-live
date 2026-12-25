@@ -420,7 +420,7 @@ krikbuzz-live/
   - Last 10 balls (`displayOver`, batter, bowler, runs, extrasType, wicket)
 - **System Prompt Guardrails:** Documented in [`docs/AI_PROMPTS.md`](./docs/AI_PROMPTS.md) (`MODERATION_SYSTEM_PROMPT`, `COMMENTARY_SYSTEM_PROMPT`, `ASK_MATCH_SYSTEM_PROMPT`).
 - **Reliability & Usage Audit (`AiInteraction`):**
-  - 8-second (`AI_TIMEOUT_MS`) `AbortController` timeout on Gemini calls.
+  - 15-second (`AI_TIMEOUT_MS`) `AbortController` timeout on Gemini calls.
   - Non-blocking asynchronous AI commentary (`simulator.tick()` broadcasts live ball immediately; Gemini updates `Ball.aiCommentary` + emits `ai_commentary_update`, falling back to deterministic cricket commentary on failure/timeout).
   - Ask the Match rate-limited (`20 req/min/user`), input-validated (`<= 300` chars), refuses off-topic/PII queries (`status: "refused"`), and logs every AI interaction (`kind`, `model`, `grounded`, `status`, `latencyMs`) in MongoDB `AiInteraction` with zero secrets stored.
 

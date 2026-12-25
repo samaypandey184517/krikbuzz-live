@@ -4,7 +4,6 @@ import AppError from '../utils/AppError.js';
 
 export const DEFAULT_GEMINI_FALLBACK_MODELS = [
   'gemini-3.5-flash-lite',
-  'gemini-3.1-flash-lite',
   'gemini-3.5-flash',
 ];
 
@@ -79,6 +78,9 @@ export function createGeminiClient({
     }
   }
 
+  const normalizedModel =
+    !sdkClient && model === 'gemini-flash-latest' ? 'gemini-3.5-flash-lite' : model;
+
   async function generateText({
     systemInstruction,
     prompt,
@@ -88,8 +90,8 @@ export function createGeminiClient({
   }) {
     const client = getClient();
     const candidates = sdkClient
-      ? [model]
-      : Array.from(new Set([model, ...DEFAULT_GEMINI_FALLBACK_MODELS].filter(Boolean)));
+      ? [normalizedModel]
+      : Array.from(new Set([normalizedModel, ...DEFAULT_GEMINI_FALLBACK_MODELS].filter(Boolean)));
 
     let lastError = null;
     for (let i = 0; i < candidates.length; i += 1) {
@@ -117,7 +119,7 @@ export function createGeminiClient({
   }
 
   return {
-    model,
+    model: normalizedModel,
     isConfigured: () => Boolean(cachedClient) || isUsableApiKey(apiKey),
     generateText,
   };

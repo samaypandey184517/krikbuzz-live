@@ -85,7 +85,7 @@ cp client/.env.example client/.env
 | `JWT_SECRET` | Backend (`server`) | Yes | Strong random secret (`>= 32` chars) for JWT signing |
 | `GEMINI_API_KEY` | Backend (`server`) | Yes | Google Gemini API key (`@google/genai` on backend only) |
 | `GEMINI_MODEL` | Backend (`server`) | No | Active model (`gemini-3.5-flash-lite`) |
-| `AI_TIMEOUT_MS` | Backend (`server`) | No | Gemini request timeout ms (default `8000`) |
+| `AI_TIMEOUT_MS` | Backend (`server`) | No | Gemini request timeout ms (default `15000`) |
 | `FRONTEND_URL` | Backend (`server`) | No | Comma-separated allowed CORS origins (e.g., `https://krikbuzz-live.vercel.app`) |
 | `PORT` | Backend (`server`) | No | HTTP + WebSocket listen port (default `5000`) |
 | `SIMULATOR_INTERVAL_MS` | Backend (`server`) | No | Auto-simulator interval ms (default `3000`) |

@@ -1,6 +1,7 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
 import createApp from '../../src/app.js';
+import createGeminiClient from '../../src/config/gemini.js';
 import { ALLOWED_BUCKETS } from '../../src/models/Prediction.js';
 
 export const TEST_JWT_SECRET = 'krikbuzz-test-secret-key-at-least-32-chars';
@@ -481,7 +482,7 @@ export async function startIsolatedServer({
     predictionModel,
     chatModel,
     aiInteractionModel,
-    ...(geminiClient ? { geminiClient } : {}),
+    geminiClient: geminiClient || createGeminiClient({ apiKey: '' }),
     onChatApproved,
     onSimulateStep,
     onBallSimulated,
