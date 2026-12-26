@@ -206,7 +206,7 @@ function ProfilePage() {
               >
                 <div className="space-y-1">
                   <p className="text-sm font-bold text-white">
-                    Match: {item.matchId} • Cycle #{item.matchCycle || 1} • Inn {item.innings}, Over {item.over}
+                    Match: {item.matchId} • Inn {item.innings}, Over {item.over}
                   </p>
                   <p className="text-xs text-slate-300">
                     Picked bucket: <strong className="text-emerald-300">{item.bucket}</strong>

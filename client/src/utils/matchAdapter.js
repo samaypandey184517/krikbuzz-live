@@ -37,9 +37,7 @@ export function adaptMatchSummaryForUi(summary) {
   return {
     id: summary.id || summary.slug || summary._id,
     title: summary.title,
-    series: summary.isDemo
-      ? `Live WebSocket Simulator • Cycle #${summary.matchCycle || 1}`
-      : summary.format || 'Match Centre',
+    series: `${summary.format || 'T20'} Live Match`,
     format: summary.format || 'T20',
     totalOvers: summary.totalOvers || 20,
     venue: summary.venue || 'Stadium',

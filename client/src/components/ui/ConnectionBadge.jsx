@@ -21,14 +21,9 @@ const STATUS_META = {
   },
 };
 
-function ConnectionBadge({ status = 'disconnected', attempt = 0, lastSeq = 0 }) {
+function ConnectionBadge({ status = 'disconnected', attempt = 0 }) {
   const meta = STATUS_META[status] || STATUS_META.disconnected;
-  const suffix =
-    status === 'reconnecting' && attempt > 0
-      ? ` (#${attempt})`
-      : lastSeq > 0 && status === 'connected'
-        ? ` • seq ${lastSeq}`
-        : '';
+  const suffix = status === 'reconnecting' && attempt > 0 ? ` (#${attempt})` : '';
 
   return (
     <span

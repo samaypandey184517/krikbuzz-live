@@ -69,9 +69,7 @@ function LiveMatchCentreView({ matchId }) {
     return {
       id: matchDoc.id || matchId,
       title: matchDoc.title,
-      series: matchDoc.isDemo
-        ? `Live WebSocket Simulator • Cycle #${matchCycle}`
-        : matchDoc.format || 'Match Centre',
+      series: `${matchDoc.format || 'T20'} Live Match Centre`,
       format: matchDoc.format,
       venue: matchDoc.venue,
       isDemo: Boolean(matchDoc.isDemo),
@@ -196,10 +194,7 @@ function LiveMatchCentreView({ matchId }) {
             </button>
           )}
         </div>
-        <span className="text-xs text-slate-400">
-          Real-time WebSocket stream (
-          <code className="text-emerald-300">/ws?matchId={matchId}</code>)
-        </span>
+        <span className="text-xs text-slate-400">Real-time live ball-by-ball updates</span>
       </div>
 
       {headerMatch && (
@@ -207,10 +202,10 @@ function LiveMatchCentreView({ matchId }) {
           match={headerMatch}
           inningsLabel={`Innings ${matchDoc?.currentInnings || 1} (${
             currentInningsObj?.battingTeam || headerMatch.battingTeam
-          }) • Cycle #${matchCycle}`}
+          })`}
           toss={
             matchDoc?.isDemo
-              ? `${matchDoc?.teams?.home?.shortName || 'IND'} won the toss and elected to bat (Synthetic Demo)`
+              ? `${matchDoc?.teams?.home?.shortName || 'IND'} won the toss and elected to bat`
               : null
           }
         />

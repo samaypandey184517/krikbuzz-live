@@ -336,7 +336,7 @@ function OverPredictionPanel({
       <div className="space-y-2.5 border-t border-slate-800/80 pt-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Your Predictions (Cycle #{matchCycle})
+            Your Predictions
           </h3>
           {loadingHistory && <span className="text-[11px] text-slate-400">Syncing...</span>}
         </div>
