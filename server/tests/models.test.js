@@ -8,12 +8,17 @@ import Prediction from '../src/models/Prediction.js';
 import Chat from '../src/models/Chat.js';
 import { getAllowedOrigins, validateEnv } from '../src/config/env.js';
 
-test('User model enforces required fields, valid email, and hides passwordHash in JSON', () => {
+test('User model enforces required fields, valid email, and hides passwordHash in JSON', async () => {
   const invalid = new User({ name: 'A', email: 'bad-email' });
-  const validation = invalid.validateSync();
-  assert.ok(validation.errors.name);
-  assert.ok(validation.errors.email);
-  assert.ok(validation.errors.passwordHash);
+  let validation = null;
+  try {
+    await invalid.validate();
+  } catch (err) {
+    validation = err;
+  }
+  assert.ok(validation?.errors?.name);
+  assert.ok(validation?.errors?.email);
+  assert.ok(validation?.errors?.passwordHash);
 
   const valid = new User({
     name: 'Rahul Sharma',
@@ -21,7 +26,7 @@ test('User model enforces required fields, valid email, and hides passwordHash i
     passwordHash: 'hashed-value',
     role: 'fan',
   });
-  assert.equal(valid.validateSync(), undefined);
+  await valid.validate();
   assert.equal(valid.email, 'rahul@example.com');
 
   const json = valid.toJSON();
@@ -33,11 +38,16 @@ test('User model enforces required fields, valid email, and hides passwordHash i
   assert.equal(uniqueEmailIndex?.[1]?.unique, true);
 });
 
-test('Match model validates required fields and status/format enums', () => {
+test('Match model validates required fields and status/format enums', async () => {
   const invalid = new Match({ title: 'Test', venue: 'Mumbai', format: 'INVALID' });
-  const err = invalid.validateSync();
-  assert.ok(err.errors.format);
-  assert.ok(err.errors['teams.home']);
+  let err = null;
+  try {
+    await invalid.validate();
+  } catch (validationErr) {
+    err = validationErr;
+  }
+  assert.ok(err?.errors?.format);
+  assert.ok(err?.errors?.['teams.home']);
 
   const valid = new Match({
     title: 'India vs Australia — 1st T20I',
@@ -49,15 +59,20 @@ test('Match model validates required fields and status/format enums', () => {
       away: { name: 'Australia', shortName: 'aus' },
     },
   });
-  assert.equal(valid.validateSync(), undefined);
+  await valid.validate();
   assert.equal(valid.teams.home.shortName, 'IND');
 });
 
-test('Ball model defines unique { matchId, seq } index and validates delivery fields', () => {
+test('Ball model defines unique { matchId, seq } index and validates delivery fields', async () => {
   const invalid = new Ball({ seq: 0 });
-  const err = invalid.validateSync();
-  assert.ok(err.errors.matchId);
-  assert.ok(err.errors.seq);
+  let err = null;
+  try {
+    await invalid.validate();
+  } catch (validationErr) {
+    err = validationErr;
+  }
+  assert.ok(err?.errors?.matchId);
+  assert.ok(err?.errors?.seq);
 
   const valid = new Ball({
     matchId: new mongoose.Types.ObjectId(),
@@ -75,7 +90,7 @@ test('Ball model defines unique { matchId, seq } index and validates delivery fi
     isBoundary: true,
     commentary: 'Driven through covers for four.',
   });
-  assert.equal(valid.validateSync(), undefined);
+  await valid.validate();
 
   const seqIndex = Ball.schema
     .indexes()
@@ -83,7 +98,7 @@ test('Ball model defines unique { matchId, seq } index and validates delivery fi
   assert.equal(seqIndex?.[1]?.unique, true);
 });
 
-test('Prediction model enforces valid bucket and unique over prediction index', () => {
+test('Prediction model enforces valid bucket and unique over prediction index', async () => {
   const invalid = new Prediction({
     userId: new mongoose.Types.ObjectId(),
     matchId: 'demo',
@@ -92,8 +107,13 @@ test('Prediction model enforces valid bucket and unique over prediction index', 
     over: 1,
     bucket: '100+',
   });
-  const err = invalid.validateSync();
-  assert.ok(err.errors.bucket);
+  let err = null;
+  try {
+    await invalid.validate();
+  } catch (validationErr) {
+    err = validationErr;
+  }
+  assert.ok(err?.errors?.bucket);
 
   const valid = new Prediction({
     userId: new mongoose.Types.ObjectId(),
@@ -103,7 +123,7 @@ test('Prediction model enforces valid bucket and unique over prediction index', 
     over: 2,
     bucket: '6-10',
   });
-  assert.equal(valid.validateSync(), undefined);
+  await valid.validate();
 
   const uniquePredIndex = Prediction.schema
     .indexes()
@@ -118,15 +138,20 @@ test('Prediction model enforces valid bucket and unique over prediction index', 
   assert.equal(uniquePredIndex?.[1]?.unique, true);
 });
 
-test('Chat model validates non-empty message up to 300 chars', () => {
+test('Chat model validates non-empty message up to 300 chars', async () => {
   const tooLong = new Chat({
     matchId: new mongoose.Types.ObjectId(),
     userId: new mongoose.Types.ObjectId(),
     username: 'Fan',
     message: 'a'.repeat(301),
   });
-  const err = tooLong.validateSync();
-  assert.ok(err.errors.message);
+  let err = null;
+  try {
+    await tooLong.validate();
+  } catch (validationErr) {
+    err = validationErr;
+  }
+  assert.ok(err?.errors?.message);
 });
 
 test('validateEnv rejects missing, placeholder, or weak secrets and accepts valid config', () => {

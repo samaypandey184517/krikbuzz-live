@@ -92,7 +92,7 @@ export function createAuthService({
           $set: { lastLoginAt: new Date() },
           $inc: { loginCount: 1 },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (updated) updatedDoc = updated;
     }

@@ -352,7 +352,7 @@ export function createAiService({
               aiStatus: result.aiStatus,
             },
           },
-          { new: true }
+          { returnDocument: 'after' }
         );
       }
 

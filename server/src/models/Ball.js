@@ -178,7 +178,7 @@ const ballSchema = new mongoose.Schema(
   }
 );
 
-ballSchema.pre('validate', function syncBallAliases(next) {
+ballSchema.pre('validate', function syncBallAliases() {
   if (this.over === undefined && this.overNumber !== undefined) {
     this.over = this.overNumber;
   } else if (this.overNumber === undefined && this.over !== undefined) {
@@ -208,8 +208,6 @@ ballSchema.pre('validate', function syncBallAliases(next) {
   } else if (this.isWicket === undefined && this.wicket !== undefined) {
     this.isWicket = this.wicket;
   }
-
-  next();
 });
 
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });

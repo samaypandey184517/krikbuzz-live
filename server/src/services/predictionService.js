@@ -230,7 +230,7 @@ export function createPredictionService({
               settledAt,
             },
           },
-          { new: true }
+          { returnDocument: 'after' }
         );
 
         if (!updated) {

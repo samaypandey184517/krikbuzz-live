@@ -87,13 +87,12 @@ const predictionSchema = new mongoose.Schema(
   }
 );
 
-predictionSchema.pre('validate', function syncOverAliases(next) {
+predictionSchema.pre('validate', function syncOverAliases() {
   if (this.over === undefined && this.targetOver !== undefined) {
     this.over = this.targetOver;
   } else if (this.targetOver === undefined && this.over !== undefined) {
     this.targetOver = this.over;
   }
-  next();
 });
 
 predictionSchema.index(
